@@ -1,7 +1,22 @@
 import { accessForPath, firstAllowedPath } from '~/utils/adminAccess'
+import { useTenantBilling } from '~/composables/saas/useTenantBilling'
+
+// SaaS pages that do not use the HRIS sign-in:
+//   /site         public website (Landing, Pricing, Sign up) – open to everyone
+//   /super-admin  platform owner portal – SAMPLE DATA ONLY for now.
+//                 TODO: give it its own Super Admin login before it uses real data.
+const SAAS_PREFIXES = ['/site', '/super-admin']
+
+const isSaasPath = (path: string) =>
+  SAAS_PREFIXES.some(prefix => path === prefix || path.startsWith(`${prefix}/`))
 
 export default defineNuxtRouteMiddleware((to) => {
   if (!import.meta.client) {
+    return
+  }
+
+  // Website and Super Admin are outside the HRIS sign-in and roles.
+  if (isSaasPath(to.path)) {
     return
   }
 
@@ -45,6 +60,12 @@ export default defineNuxtRouteMiddleware((to) => {
 
     if (insideEmployeePortal) {
       setPageLayout('employee')
+    }
+
+    // SaaS: the plan's employee limit is reached → no new employees.
+    // Works for the Add Employee button and for a typed URL.
+    if (to.path.startsWith('/admin/employees/create-employee') && useTenantBilling().atLimit.value) {
+      return navigateTo({ path: '/admin/billing', query: { limit: 'reached' }, hash: '#plans' })
     }
 
     const access = accessForPath(to.path)
