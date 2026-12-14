@@ -4,7 +4,8 @@
   SAMPLE DATA for now (see composables/saas/useTenantBilling.ts).
 -->
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
   ArrowUpRight, Building2, CalendarClock, Check, CheckCircle2, CreditCard, FlaskConical, Loader2,
   Lock, ReceiptText, ShieldCheck, Users, X,
@@ -16,6 +17,10 @@ import '~/assets/css/saas.css'
 definePageMeta({ layout: 'admin' })
 
 const toast = useToast() as Record<string, (title: string, message?: string) => void>
+const route = useRoute()
+const router = useRouter()
+// Sent here from Add Employee when the plan is full
+const limitReached = computed(() => route.query.limit === 'reached' && atLimit.value)
 const billing = useTenantBilling()
 const { state, plan, plans, daysLeft, accessEnds, openInvoice, limit, atLimit, usagePct } = billing
 
@@ -38,13 +43,20 @@ const methods = ['GCash', 'Maya', 'QR Ph', 'Card']
 const openPay = () => { payStep.value = 'review'; payOpen.value = true }
 const continueToHitPay = async () => {
   payStep.value = 'redirect'
-  // SAMPLE: the backend creates the HitPay payment request and returns its URL;
-  // the browser then goes to HitPay. Here we pretend the payment succeeded.
-  await new Promise(r => setTimeout(r, 1600))
-  billing.markPaid('GCash')
-  payStep.value = 'done'
-  toast.success?.('Payment received', `Thank you! Your subscription is paid until ${fmtDate(state.paidUntil)}. (sample)`)
+  const ref = openInvoice.value?.number ?? ''
+  // Later: POST /admin/billing/invoices/{ref}/pay → Laravel creates the HitPay
+  // payment request and returns its checkout URL → window.location.href = url.
+  // HitPay then sends the payer back to /admin/billing/payment?status=…&ref=…
+  // SAMPLE: go straight to the "successful" result page.
+  await new Promise(r => setTimeout(r, 1400))
+  payOpen.value = false
+  await router.push({ path: '/admin/billing/payment', query: { status: 'completed', ref } })
 }
+
+// "Try again" on the failed page comes back with ?pay=1
+onMounted(() => {
+  if (route.query.pay === '1' && openInvoice.value) openPay()
+})
 
 // ---------- change plan ----------
 const switching = ref<string | null>(null)
@@ -72,6 +84,14 @@ const setEmployees = (atMax: boolean) => { state.employees = atMax ? limit.value
         <p>Your RWorkCentral plan, monthly bills and payments.</p>
       </div>
       <button v-if="openInvoice" type="button" class="rw-btn rw-btn--primary" @click="openPay"><CreditCard :size="18" /> Pay {{ peso(openInvoice.amount) }}</button>
+    </div>
+
+    <div v-if="limitReached" class="limit-alert" role="alert">
+      <Users :size="20" />
+      <div>
+        <b>Employee limit reached</b>
+        <p>Your {{ plan?.name }} plan allows up to {{ limit }} employees. Upgrade to a bigger plan below to add new employees.</p>
+      </div>
     </div>
 
     <!-- SUMMARY -->
@@ -183,6 +203,13 @@ const setEmployees = (atMax: boolean) => { state.employees = atMax ? limit.value
         >{{ previewLabels[s] }}</button>
       </div>
       <div class="preview__row">
+        <span class="preview__label">Payment result page:</span>
+        <NuxtLink class="chip" :to="{ path: '/admin/billing/payment', query: { status: 'completed', ref: openInvoice?.number } }">Successful</NuxtLink>
+        <NuxtLink class="chip" :to="{ path: '/admin/billing/payment', query: { status: 'pending', ref: openInvoice?.number } }">Processing</NuxtLink>
+        <NuxtLink class="chip" :to="{ path: '/admin/billing/payment', query: { status: 'failed', ref: openInvoice?.number } }">Failed</NuxtLink>
+        <NuxtLink class="chip" :to="{ path: '/admin/billing/payment', query: { status: 'canceled', ref: openInvoice?.number } }">Cancelled</NuxtLink>
+      </div>
+      <div class="preview__row">
         <button type="button" class="chip" :class="{ on: !atLimit }" @click="setEmployees(false)">Employees: normal</button>
         <button type="button" class="chip" :class="{ on: atLimit }" @click="setEmployees(true)">Employees: at limit</button>
       </div>
@@ -260,6 +287,11 @@ const setEmployees = (atMax: boolean) => { state.employees = atMax ? limit.value
 
 <style scoped>
 .billing { width: 100%; max-width: 1660px; margin: 0 auto; }
+.limit-alert { display: flex; gap: 12px; margin-bottom: 16px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--red) 45%, var(--border)); border-radius: 12px; background: var(--red-soft); color: var(--red); animation: shake .45s ease; }
+.limit-alert svg { flex-shrink: 0; margin-top: 2px; }
+.limit-alert b { font-size: 15px; }
+.limit-alert p { margin: 3px 0 0; color: var(--text-primary); font-size: 14px; }
+@keyframes shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
 .top { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; margin-bottom: 16px; }
 .block { margin-bottom: 16px; }
 
@@ -319,6 +351,7 @@ const setEmployees = (atMax: boolean) => { state.employees = atMax ? limit.value
 .preview__row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .chip { padding: 7px 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg-card); color: var(--text-secondary); font-size: 13px; font-weight: 600; cursor: pointer; }
 .chip.on { border-color: var(--primary); background: var(--primary); color: #fff; }
+.preview__label { align-self: center; color: var(--text-secondary); font-size: 13px; font-weight: 600; }
 
 .pay__sum { display: grid; grid-template-columns: 1.3fr 1fr; gap: 10px; }
 .pay__sum > div { padding: 14px; border: 1px solid var(--border-soft); border-radius: 12px; background: var(--bg-card-soft); }

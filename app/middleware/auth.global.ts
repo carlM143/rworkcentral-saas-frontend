@@ -1,11 +1,15 @@
 import { accessForPath, firstAllowedPath } from '~/utils/adminAccess'
 import { useTenantBilling } from '~/composables/saas/useTenantBilling'
+import { useSuperAdminAuth } from '~/composables/saas/useSuperAdminAuth'
 
 // SaaS pages that do not use the HRIS sign-in:
 //   /site         public website (Landing, Pricing, Sign up) – open to everyone
-//   /super-admin  platform owner portal – SAMPLE DATA ONLY for now.
-//                 TODO: give it its own Super Admin login before it uses real data.
+//   /super-admin  platform owner portal, with its own Super Admin sign-in
+//                 (sample account for now; Laravel guard comes with the backend)
 const SAAS_PREFIXES = ['/site', '/super-admin']
+
+// Super Admin pages that open without signing in
+const SUPER_ADMIN_PUBLIC = ['/super-admin/login', '/super-admin/forgot-password']
 
 const isSaasPath = (path: string) =>
   SAAS_PREFIXES.some(prefix => path === prefix || path.startsWith(`${prefix}/`))
@@ -17,6 +21,17 @@ export default defineNuxtRouteMiddleware((to) => {
 
   // Website and Super Admin are outside the HRIS sign-in and roles.
   if (isSaasPath(to.path)) {
+    if (to.path.startsWith('/super-admin')) {
+      const superAdmin = useSuperAdminAuth()
+      const isPublic = SUPER_ADMIN_PUBLIC.includes(to.path)
+
+      if (!superAdmin.isLoggedIn.value && !isPublic) {
+        return navigateTo({ path: '/super-admin/login', query: { redirect: to.fullPath } })
+      }
+      if (superAdmin.isLoggedIn.value && to.path === '/super-admin/login') {
+        return navigateTo('/super-admin')
+      }
+    }
     return
   }
 

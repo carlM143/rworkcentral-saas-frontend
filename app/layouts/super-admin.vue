@@ -4,16 +4,25 @@
 -->
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
   Building2, ChevronDown, CreditCard, ExternalLink, LayoutDashboard, LogOut, Menu,
   Package, ReceiptText, Settings, ShieldCheck, X,
 } from 'lucide-vue-next'
 import SaasThemeToggle from '~/components/saas/SaasThemeToggle.vue'
 import { useSaasData } from '~/composables/saas/useSaasData'
+import { useSuperAdminAuth } from '~/composables/saas/useSuperAdminAuth'
 import '~/assets/css/saas.css'
 
 const route = useRoute()
+const router = useRouter()
+const auth = useSuperAdminAuth()
+const initials = computed(() => (auth.user.value?.name ?? 'Super Admin').split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase())
+
+const signOut = async () => {
+  auth.logout()
+  await router.replace('/super-admin/login')
+}
 const { stats } = useSaasData()
 const sidebarOpen = ref(false)
 const userMenu = ref(false)
@@ -99,10 +108,10 @@ watch(() => route.path, () => {
           <SaasThemeToggle />
           <div class="sa-user">
             <button type="button" class="sa-user__btn" @click="userMenu = !userMenu">
-              <span class="sa-avatar">SA</span>
+              <span class="sa-avatar">{{ initials }}</span>
               <span class="sa-user__info">
-                <strong>Platform Owner</strong>
-                <small>Super Admin</small>
+                <strong>{{ auth.user.value?.name ?? 'Super Admin' }}</strong>
+                <small>{{ auth.user.value?.email ?? 'Super Admin' }}</small>
               </span>
               <ChevronDown :size="16" :class="{ rotated: userMenu }" />
             </button>
@@ -110,7 +119,7 @@ watch(() => route.path, () => {
               <div v-if="userMenu" class="sa-user__menu" @click="userMenu = false">
                 <NuxtLink to="/super-admin/settings" class="sa-user__item"><Settings :size="16" /> Settings</NuxtLink>
                 <NuxtLink to="/site" class="sa-user__item"><ExternalLink :size="16" /> View website</NuxtLink>
-                <button type="button" class="sa-user__item danger"><LogOut :size="16" /> Sign out</button>
+                <button type="button" class="sa-user__item danger" @click="signOut"><LogOut :size="16" /> Sign out</button>
               </div>
             </Transition>
           </div>
