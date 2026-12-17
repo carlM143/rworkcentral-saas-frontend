@@ -1,8 +1,8 @@
 <!-- Super Admin › Plans (price, employee limit and modules per plan) -->
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import { Check, Package, Pencil, Plus, Star, Users, X } from 'lucide-vue-next'
-import { ALL_MODULES, peso, useSaasData, type Plan } from '~/composables/saas/useSaasData'
+import { BadgePercent, Check, Package, Pencil, Plus, Star, Users, X } from 'lucide-vue-next'
+import { ALL_MODULES, peso, useSaasData, type Plan, limitShort, discountText, effectivePrice, fmtDate, isDiscountActive, todayIso } from '~/composables/saas/useSaasData'
 
 definePageMeta({ layout: 'super-admin' })
 
@@ -14,15 +14,22 @@ const tenantsOn = (id: string) => state.tenants.filter(t => t.planId === id).len
 // ---------- editor ----------
 const editing = ref<Plan | null>(null)
 const isNew = ref(false)
-const draft = reactive({ name: '', tagline: '', price: 0, maxEmployees: 0, modules: [] as string[], popular: false, active: true })
+const draft = reactive({
+  name: '', tagline: '', price: 0, maxEmployees: 0, modules: [] as string[], highlights: [] as string[], popular: false, active: true,
+  // promo
+  promoOn: false, promoPercent: 10, promoLabel: 'Promo', promoEndsAt: '' as string,
+})
 const touched = ref(false)
 
 const open = (plan?: Plan) => {
   isNew.value = !plan
   editing.value = plan ?? ({} as Plan)
   Object.assign(draft, plan
-    ? { name: plan.name, tagline: plan.tagline, price: plan.price, maxEmployees: plan.maxEmployees, modules: [...plan.modules], popular: !!plan.popular, active: plan.active }
-    : { name: '', tagline: '', price: 0, maxEmployees: 25, modules: ['Employees', 'Employee Portal'], popular: false, active: true })
+    ? {
+        name: plan.name, tagline: plan.tagline, price: plan.price, maxEmployees: plan.maxEmployees, modules: [...plan.modules], highlights: [...(plan.highlights ?? [])], popular: !!plan.popular, active: plan.active,
+        promoOn: !!plan.discount, promoPercent: plan.discount?.percent ?? 10, promoLabel: plan.discount?.label ?? 'Promo', promoEndsAt: plan.discount?.endsAt ?? '',
+      }
+    : { name: '', tagline: '', price: 0, maxEmployees: 25, modules: ['Employees', 'Employee Portal'], highlights: [], popular: false, active: true, promoOn: false, promoPercent: 10, promoLabel: 'Promo', promoEndsAt: '' })
   touched.value = false
 }
 
@@ -30,10 +37,18 @@ const errors = computed(() => {
   const e: Record<string, string> = {}
   if (draft.name.trim().length < 2) e.name = 'Enter a plan name.'
   if (!(draft.price > 0)) e.price = 'Enter a monthly price.'
-  if (!(draft.maxEmployees > 0)) e.maxEmployees = 'Enter the employee limit.'
+  if (!(draft.maxEmployees >= 0)) e.maxEmployees = 'Enter the employee limit (0 = unlimited).'
   if (!draft.modules.length) e.modules = 'Pick at least one module.'
+  if (draft.promoOn) {
+    if (!(draft.promoPercent >= 1 && draft.promoPercent <= 90)) e.promoPercent = '1 to 90%.'
+    if (!draft.promoLabel.trim()) e.promoLabel = 'Enter a promo name (e.g. Launch promo).'
+    if (draft.promoEndsAt && draft.promoEndsAt < todayIso()) e.promoEndsAt = 'The end date has already passed.'
+  }
   return e
 })
+
+// Promo price preview in the editor
+const promoPreview = computed(() => Math.round((draft.price || 0) * (1 - (draft.promoPercent || 0) / 100)))
 
 const toggleModule = (m: string) => {
   draft.modules = draft.modules.includes(m) ? draft.modules.filter(x => x !== m) : [...draft.modules, m]
@@ -43,7 +58,12 @@ const save = () => {
   touched.value = true
   if (Object.keys(errors.value).length) return
   if (draft.popular) state.plans.forEach(p => { p.popular = false })
-  const data = { ...draft, modules: ALL_MODULES.filter(m => draft.modules.includes(m)) }
+  const { promoOn, promoPercent, promoLabel, promoEndsAt, ...base } = draft
+  const data = {
+    ...base,
+    modules: ALL_MODULES.filter(m => draft.modules.includes(m)),
+    discount: promoOn ? { percent: promoPercent, label: promoLabel.trim(), endsAt: promoEndsAt || null } : null,
+  }
   if (isNew.value) {
     state.plans.push({ id: draft.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), ...data })
     toast.success?.('Plan added', `${draft.name} is now available.`)
@@ -76,9 +96,16 @@ const save = () => {
           <span class="rw-badge" :class="p.active ? 'rw-badge--green' : 'rw-badge--gray'">{{ p.active ? 'Shown' : 'Hidden' }}</span>
         </div>
 
+        <!-- promo ribbon -->
+        <div v-if="p.discount" class="promo" :class="{ ended: !isDiscountActive(p) }">
+          <BadgePercent :size="16" />
+          <span><b>{{ p.discount.percent }}% off</b> · {{ p.discount.label }}</span>
+          <small>{{ isDiscountActive(p) ? (p.discount.endsAt ? `until ${fmtDate(p.discount.endsAt)}` : 'no end date') : 'ended' }}</small>
+        </div>
+
         <div class="plan__nums">
-          <div><small>Price</small><b>{{ peso(p.price) }}</b><span>/ month</span></div>
-          <div><small>Limit</small><b>{{ p.maxEmployees }}</b><span>employees</span></div>
+          <div class="price"><small>Price</small><b>{{ peso(effectivePrice(p)) }}</b><span><s v-if="isDiscountActive(p)">{{ peso(p.price) }}</s> / month</span></div>
+          <div><small>Limit</small><b>{{ limitShort(p.maxEmployees) }}</b><span>employees</span></div>
           <div><small>Tenants</small><b>{{ tenantsOn(p.id) }}</b><span>using it</span></div>
         </div>
 
@@ -107,7 +134,7 @@ const save = () => {
                 <label class="rw-field"><span class="rw-label">Monthly price (₱) <b>*</b></span><input v-model.number="draft.price" type="number" min="0" step="1" class="rw-input" :class="{ 'is-invalid': touched && errors.price }"><span v-if="touched && errors.price" class="rw-error">{{ errors.price }}</span></label>
               </div>
               <label class="rw-field"><span class="rw-label">Short description</span><input v-model="draft.tagline" class="rw-input" placeholder="Shown on the pricing page"></label>
-              <label class="rw-field"><span class="rw-label"><Users :size="13" /> Max employees <b>*</b></span><input v-model.number="draft.maxEmployees" type="number" min="1" class="rw-input" :class="{ 'is-invalid': touched && errors.maxEmployees }"><span v-if="touched && errors.maxEmployees" class="rw-error">{{ errors.maxEmployees }}</span></label>
+              <label class="rw-field"><span class="rw-label"><Users :size="13" /> Max employees <b>*</b></span><input v-model.number="draft.maxEmployees" type="number" min="0" class="rw-input" :class="{ 'is-invalid': touched && errors.maxEmployees }"><span class="rw-hint">0 = unlimited</span><span v-if="touched && errors.maxEmployees" class="rw-error">{{ errors.maxEmployees }}</span></label>
 
               <div class="rw-field">
                 <span class="rw-label">Modules included <b>*</b></span>
@@ -117,6 +144,22 @@ const save = () => {
                   </button>
                 </div>
                 <span v-if="touched && errors.modules" class="rw-error">{{ errors.modules }}</span>
+              </div>
+
+              <!-- PROMO / DISCOUNT -->
+              <div class="promo-box" :class="{ on: draft.promoOn }">
+                <label class="switch"><input v-model="draft.promoOn" type="checkbox"><span /> <BadgePercent :size="15" /> Discount / promo</label>
+                <template v-if="draft.promoOn">
+                  <div class="grid3">
+                    <label class="rw-field"><span class="rw-label">Discount (%)</span><input v-model.number="draft.promoPercent" type="number" min="1" max="90" class="rw-input" :class="{ 'is-invalid': touched && errors.promoPercent }"><span v-if="touched && errors.promoPercent" class="rw-error">{{ errors.promoPercent }}</span></label>
+                    <label class="rw-field"><span class="rw-label">Promo name</span><input v-model="draft.promoLabel" class="rw-input" placeholder="e.g. Launch promo" :class="{ 'is-invalid': touched && errors.promoLabel }"><span v-if="touched && errors.promoLabel" class="rw-error">{{ errors.promoLabel }}</span></label>
+                    <label class="rw-field"><span class="rw-label">Ends on (optional)</span><input v-model="draft.promoEndsAt" type="date" class="rw-input" :min="todayIso()" :class="{ 'is-invalid': touched && errors.promoEndsAt }"><span v-if="touched && errors.promoEndsAt" class="rw-error">{{ errors.promoEndsAt }}</span></label>
+                  </div>
+                  <p class="promo-preview">
+                    Customers see <s>{{ peso(draft.price || 0) }}</s> <b>{{ peso(promoPreview) }}</b> / month
+                    <span>· Bills issued while the promo is on use this price.</span>
+                  </p>
+                </template>
               </div>
 
               <div class="switches">
@@ -136,6 +179,22 @@ const save = () => {
 </template>
 
 <style scoped>
+.promo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -6px 0 -6px; padding: 8px 12px; border-radius: 10px; background: linear-gradient(135deg, rgba(249, 115, 22, .16), rgba(239, 68, 68, .12)); color: #f97316; font-size: 13px; }
+.promo b { font-weight: 800; }
+.promo span { color: var(--text-primary); }
+.promo small { margin-left: auto; color: #f97316; font-weight: 600; }
+.promo.ended { background: var(--bg-card-soft); color: var(--text-muted); }
+.promo.ended span, .promo.ended small { color: var(--text-muted); text-decoration: line-through; }
+.price s { margin-right: 2px; color: var(--text-muted); }
+.promo-box { display: grid; gap: 12px; padding: 14px; border: 1px dashed var(--border); border-radius: 12px; }
+.promo-box.on { border-color: #f97316; background: rgba(249, 115, 22, .06); }
+.promo-box .switch svg { color: #f97316; }
+.grid3 { display: grid; grid-template-columns: 110px 1fr 160px; gap: 12px; }
+.promo-preview { margin: 0; color: var(--text-secondary); font-size: 13px; }
+.promo-preview s { color: var(--text-muted); }
+.promo-preview b { color: #f97316; font-size: 15px; }
+.promo-preview span { color: var(--text-muted); }
+@media (max-width: 560px) { .grid3 { grid-template-columns: 1fr; } }
 .plans { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
 .plan { display: flex; flex-direction: column; gap: 18px; padding: 20px; transition: transform .2s ease, box-shadow .2s ease; }
 .plan:hover { transform: translateY(-3px); box-shadow: 0 16px 36px rgba(16, 24, 40, .1); }

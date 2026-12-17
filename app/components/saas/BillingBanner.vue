@@ -1,6 +1,6 @@
 <!--
   Subscription notice at the top of every HRIS page:
-  trial (purple), bill due (blue), grace period (red, cannot be closed).
+  bill due (blue), grace period (red, cannot be closed).
 -->
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'

@@ -11,7 +11,7 @@ import {
   Lock, ReceiptText, ShieldCheck, Users, X,
 } from 'lucide-vue-next'
 import { useTenantBilling } from '~/composables/saas/useTenantBilling'
-import { INVOICE_STATUS, REMIND_DAYS_BEFORE, TENANT_STATUS, fmtDate, peso, type TenantStatus } from '~/composables/saas/useSaasData'
+import { INVOICE_STATUS, REMIND_DAYS_BEFORE, TENANT_STATUS, fmtDate, peso, type TenantStatus, limitText, effectivePrice, isDiscountActive } from '~/composables/saas/useSaasData'
 import '~/assets/css/saas.css'
 
 definePageMeta({ layout: 'admin' })
@@ -28,7 +28,7 @@ const statusInfo = computed(() => TENANT_STATUS[state.status])
 
 const nextLine = computed(() => {
   switch (state.status) {
-    case 'trial': return { label: 'Free trial ends', date: state.paidUntil, hint: `${Math.max(0, daysLeft.value)} day(s) left` }
+    case 'pending': return { label: 'First payment', date: state.paidUntil, hint: 'Pay to activate your account' }
     case 'active': return { label: 'Paid until', date: state.paidUntil, hint: `Next bill is sent ${REMIND_DAYS_BEFORE} days before` }
     case 'due': return { label: 'Payment due', date: state.paidUntil, hint: `${Math.max(0, daysLeft.value)} day(s) left` }
     case 'grace': return { label: 'Overdue since', date: state.paidUntil, hint: `Access pauses on ${fmtDate(accessEnds.value)}` }
@@ -61,7 +61,7 @@ onMounted(() => {
 // ---------- change plan ----------
 const switching = ref<string | null>(null)
 const target = computed(() => plans.value.find(p => p.id === switching.value) ?? null)
-const tooSmall = computed(() => !!target.value && state.employees > target.value.maxEmployees)
+const tooSmall = computed(() => !!target.value && target.value.maxEmployees > 0 && state.employees > target.value.maxEmployees)
 const confirmSwitch = () => {
   if (!target.value || tooSmall.value) return
   billing.changePlan(target.value.id)
@@ -71,9 +71,12 @@ const confirmSwitch = () => {
 
 // ---------- preview (sample only) ----------
 const previewLabels: Record<TenantStatus, string> = {
-  trial: 'Free trial', active: 'Active (paid)', due: 'Bill due', grace: 'Grace period', suspended: 'No access',
+  pending: 'Awaiting first payment', active: 'Active (paid)', due: 'Bill due', grace: 'Grace period', suspended: 'No access',
 }
-const setEmployees = (atMax: boolean) => { state.employees = atMax ? limit.value : Math.max(1, Math.round(limit.value * 0.19)) }
+const setEmployees = (atMax: boolean) => {
+  const max = limit.value || 300 // unlimited plan: sample numbers only
+  state.employees = atMax ? max : Math.max(1, Math.round(max * 0.19))
+}
 </script>
 
 <template>
@@ -84,6 +87,15 @@ const setEmployees = (atMax: boolean) => { state.employees = atMax ? limit.value
         <p>Your RWorkCentral plan, monthly bills and payments.</p>
       </div>
       <button v-if="openInvoice" type="button" class="rw-btn rw-btn--primary" @click="openPay"><CreditCard :size="18" /> Pay {{ peso(openInvoice.amount) }}</button>
+    </div>
+
+    <div v-if="state.status === 'pending'" class="welcome-alert" role="status">
+      <CreditCard :size="20" />
+      <div>
+        <b>Welcome to RWorkCentral!</b>
+        <p>Pay your first bill to activate your account. Everything opens for your company as soon as the payment goes through.</p>
+      </div>
+      <button v-if="openInvoice" type="button" class="rw-btn rw-btn--primary rw-btn--sm" @click="openPay">Pay {{ peso(openInvoice.amount) }}</button>
     </div>
 
     <div v-if="limitReached" class="limit-alert" role="alert">
@@ -129,11 +141,12 @@ const setEmployees = (atMax: boolean) => { state.employees = atMax ? limit.value
       </article>
 
       <article class="rw-card usage">
-        <div class="usage__head"><span class="usage__icon"><Users :size="20" /></span><div><small>Employees used</small><h3>{{ state.employees }} <span>of {{ limit }}</span></h3></div></div>
+        <div class="usage__head"><span class="usage__icon"><Users :size="20" /></span><div><small>Employees used</small><h3>{{ state.employees }} <span>of {{ limit > 0 ? limit : 'unlimited' }}</span></h3></div></div>
         <div class="rw-meter"><span :class="{ warn: usagePct >= 85 && usagePct < 100, full: usagePct >= 100 }" :style="{ width: `${usagePct}%` }" /></div>
         <p v-if="atLimit" class="usage__msg red">You reached your plan's limit. Adding employees is blocked until you move to a bigger plan.</p>
         <p v-else-if="usagePct >= 85" class="usage__msg orange">Almost full: {{ limit - state.employees }} slot(s) left.</p>
-        <p v-else class="usage__msg">{{ limit - state.employees }} slot(s) left on {{ plan?.name }}.</p>
+        <p v-else-if="limit > 0" class="usage__msg">{{ limit - state.employees }} slot(s) left on {{ plan?.name }}.</p>
+        <p v-else class="usage__msg">No employee limit on {{ plan?.name }}.</p>
         <ul class="usage__mods">
           <li v-for="m in plan?.modules" :key="m"><Check :size="14" :stroke-width="2.6" /> {{ m }}</li>
         </ul>
@@ -146,8 +159,8 @@ const setEmployees = (atMax: boolean) => { state.employees = atMax ? limit.value
       <div class="plans">
         <article v-for="p in plans" :key="p.id" class="plan" :class="{ current: p.id === state.planId }">
           <div class="plan__top"><h4>{{ p.name }}</h4><span v-if="p.id === state.planId" class="rw-badge rw-badge--blue rw-badge--plain">Current</span></div>
-          <p class="plan__price"><b>{{ peso(p.price) }}</b> / month</p>
-          <p class="plan__limit">Up to {{ p.maxEmployees }} employees · {{ p.modules.length }} modules</p>
+          <p class="plan__price"><b>{{ peso(effectivePrice(p)) }}</b> / month<template v-if="isDiscountActive(p)"> <s>{{ peso(p.price) }}</s> <em class="plan__off">{{ p.discount!.percent }}% off</em></template></p>
+          <p class="plan__limit">{{ limitText(p.maxEmployees) }} · {{ p.modules.length }} modules</p>
           <button
             v-if="p.id !== state.planId" type="button" class="rw-btn rw-btn--sm rw-btn--block"
             :class="p.price > (plan?.price ?? 0) ? 'rw-btn--primary' : 'rw-btn--secondary'"
@@ -267,7 +280,7 @@ const setEmployees = (atMax: boolean) => { state.employees = atMax ? limit.value
         <div v-if="target" class="rw-overlay" @mousedown.self="switching = null">
           <div class="rw-modal">
             <div class="rw-modal__head">
-              <div><h3>Switch to {{ target.name }}?</h3><p>{{ peso(target.price) }} / month · up to {{ target.maxEmployees }} employees</p></div>
+              <div><h3>Switch to {{ target.name }}?</h3><p>{{ peso(effectivePrice(target)) }} / month · {{ limitText(target.maxEmployees).toLowerCase() }}</p></div>
               <button type="button" class="rw-icon-btn" style="margin-left:auto" aria-label="Close" @click="switching = null"><X :size="18" /></button>
             </div>
             <div class="rw-modal__body">
@@ -286,6 +299,13 @@ const setEmployees = (atMax: boolean) => { state.employees = atMax ? limit.value
 </template>
 
 <style scoped>
+.plan__price s { color: var(--text-muted); font-size: 12px; }
+.plan__off { padding: 2px 7px; border-radius: 999px; background: rgba(249, 115, 22, .14); color: #f97316; font-size: 11px; font-style: normal; font-weight: 700; }
+.welcome-alert { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; padding: 16px 18px; border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border)); border-radius: 14px; background: var(--primary-soft); color: var(--primary); }
+.welcome-alert > div { flex: 1; min-width: 0; }
+.welcome-alert b { display: block; color: var(--text-primary); font-size: 15px; }
+.welcome-alert p { margin: 2px 0 0; color: var(--text-secondary); font-size: 13px; line-height: 1.6; }
+@media (max-width: 640px) { .welcome-alert { flex-wrap: wrap; } .welcome-alert .rw-btn { width: 100%; } }
 .billing { width: 100%; max-width: 1660px; margin: 0 auto; }
 .limit-alert { display: flex; gap: 12px; margin-bottom: 16px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--red) 45%, var(--border)); border-radius: 12px; background: var(--red-soft); color: var(--red); animation: shake .45s ease; }
 .limit-alert svg { flex-shrink: 0; margin-top: 2px; }

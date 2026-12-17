@@ -1,13 +1,21 @@
-<!-- Website › Sign up for the 7-day free trial (frontend only for now) -->
+<!--
+  Website › Fill up registration (step 2 of the subscription flow)
+  Choose a plan → Register → Pay via HitPay → Account activated → Log in
+  No free trial: the account opens once the first payment is confirmed.
+  Frontend only for now (sample data).
+-->
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import { useRoute } from 'vue-router'
-import { ArrowRight, CheckCircle2, Eye, EyeOff, PartyPopper, ShieldCheck } from 'lucide-vue-next'
-import { TRIAL_DAYS, addDays, fmtDate, peso, todayIso, useSaasData } from '~/composables/saas/useSaasData'
+import { useRoute, useRouter } from 'vue-router'
+import { ArrowRight, CheckCircle2, Eye, EyeOff, ShieldCheck } from 'lucide-vue-next'
+import { limitText, peso, useSaasData, effectivePrice, isDiscountActive } from '~/composables/saas/useSaasData'
+import { useSignupFlow } from '~/composables/saas/useSignupFlow'
 
 definePageMeta({ layout: 'website' })
 
 const route = useRoute()
+const router = useRouter()
+const flow = useSignupFlow()
 const { state } = useSaasData()
 const plans = state.plans.filter(p => p.active)
 
@@ -25,7 +33,6 @@ const form = reactive({
 const showPassword = ref(false)
 const touched = ref(false)
 const submitting = ref(false)
-const done = ref(false)
 
 const sizes = ['1–10', '11–25', '26–50', '51–100', '101–300', '300+']
 
@@ -43,22 +50,31 @@ const errors = computed(() => {
 })
 const show = (key: string) => touched.value && errors.value[key]
 
-const trialEnds = computed(() => fmtDate(addDays(todayIso(), TRIAL_DAYS)))
+const chosenPlan = computed(() => plans.find(p => p.id === form.plan))
 
 const submit = async () => {
   touched.value = true
   if (Object.keys(errors.value).length) return
   submitting.value = true
-  await new Promise(r => setTimeout(r, 900)) // sample only: the API call goes here
+  // Later: POST /api/saas/register → Laravel saves the company as "pending",
+  // creates the first invoice and the HitPay payment request, and returns its URL.
+  await new Promise(r => setTimeout(r, 900)) // sample only
+  const ref = flow.start({
+    company: form.company.trim(),
+    name: form.name.trim(),
+    email: form.email.trim(),
+    phone: form.phone.trim(),
+    size: form.size,
+    planId: form.plan,
+  })
   submitting.value = false
-  done.value = true
-  window.scrollTo({ top: 0, behavior: 'smooth' })
+  await router.push({ path: '/site/checkout', query: { ref } })
 }
 
 const perks = [
-  `All features of your plan free for ${TRIAL_DAYS} days`,
-  'No credit card needed',
+  'Every module in your chosen plan',
   'Pay monthly with GCash, Maya, QR Ph or card',
+  'No long-term contract',
   'Your data stays private to your company',
 ]
 </script>
@@ -68,30 +84,20 @@ const perks = [
     <div class="rw-container signup__grid">
       <!-- LEFT: benefits -->
       <aside class="signup__aside">
-        <h1>Start your {{ TRIAL_DAYS }}-day free trial</h1>
+        <h1>Get started with RWorkCentral</h1>
         <p>Set up RWorkCentral for your company in minutes.</p>
         <ul>
           <li v-for="p in perks" :key="p"><CheckCircle2 :size="19" /> {{ p }}</li>
         </ul>
-        <div class="signup__secure"><ShieldCheck :size="18" /> Secure sign-up. You can cancel anytime during the trial.</div>
+        <div class="signup__secure"><ShieldCheck :size="18" /> Secure sign-up. Your account opens as soon as your first payment goes through.</div>
       </aside>
 
       <!-- RIGHT: form / success -->
       <div class="rw-card signup__card">
         <Transition name="rw-fade" mode="out-in">
-          <div v-if="done" key="done" class="success">
-            <span class="success__icon"><PartyPopper :size="30" /></span>
-            <h2>Your trial has started!</h2>
-            <p>
-              We sent a confirmation to <b>{{ form.email }}</b>.
-              Your free trial of <b>{{ plans.find(p => p.id === form.plan)?.name }}</b> runs until <b>{{ trialEnds }}</b>.
-            </p>
-            <NuxtLink to="/auth/login" class="rw-btn rw-btn--primary rw-btn--lg">Go to log in <ArrowRight :size="18" /></NuxtLink>
-            <small>Sample screen: the account is created once the backend is connected.</small>
-          </div>
-
-          <form v-else key="form" class="form" novalidate @submit.prevent="submit">
-            <h2>Create your company account</h2>
+          <form key="form" class="form" novalidate @submit.prevent="submit">
+            <h2>Fill up registration</h2>
+            <p class="form__sub">Selected plan: <b>{{ chosenPlan?.name }}</b> · {{ peso(effectivePrice(chosenPlan)) }}/month<template v-if="isDiscountActive(chosenPlan)"> ({{ chosenPlan!.discount!.percent }}% off)</template>. You pay on the next step.</p>
 
             <div class="form__grid">
               <label class="rw-field form__wide">
@@ -129,12 +135,13 @@ const perks = [
             </div>
 
             <fieldset class="plans">
-              <legend class="rw-label">Plan to try</legend>
+              <legend class="rw-label">Selected plan</legend>
               <label v-for="p in plans" :key="p.id" class="plan-opt" :class="{ on: form.plan === p.id }">
                 <input v-model="form.plan" type="radio" name="plan" :value="p.id">
                 <span class="plan-opt__name">{{ p.name }}<em v-if="p.popular">Popular</em></span>
-                <span class="plan-opt__price">{{ peso(p.price) }}<small>/mo after trial</small></span>
-                <span class="plan-opt__limit">Up to {{ p.maxEmployees }} employees</span>
+                <span class="plan-opt__price">{{ peso(effectivePrice(p)) }}<small>/month</small></span>
+                <span v-if="isDiscountActive(p)" class="plan-opt__off"><s>{{ peso(p.price) }}</s> {{ p.discount!.percent }}% off</span>
+                <span class="plan-opt__limit">{{ limitText(p.maxEmployees) }}</span>
               </label>
             </fieldset>
 
@@ -163,7 +170,7 @@ const perks = [
             <span v-if="show('agree')" class="rw-error">{{ errors.agree }}</span>
 
             <button type="submit" class="rw-btn rw-btn--primary rw-btn--lg rw-btn--block" :disabled="submitting">
-              <span v-if="submitting" class="spin" /> {{ submitting ? 'Creating your account…' : `Start ${TRIAL_DAYS}-day free trial` }}
+              <span v-if="submitting" class="spin" /> {{ submitting ? 'Saving your registration…' : 'Register & Proceed to Payment' }} <ArrowRight v-if="!submitting" :size="18" />
             </button>
             <p class="form__login">Already have an account? <NuxtLink to="/auth/login">Log in</NuxtLink></p>
           </form>
@@ -174,6 +181,8 @@ const perks = [
 </template>
 
 <style scoped>
+.plan-opt__off { color: #f97316; font-size: 11px; font-weight: 700; }
+.plan-opt__off s { margin-right: 3px; color: var(--text-muted); font-weight: 500; }
 .signup { padding: 48px 0 88px; }
 .signup__grid { display: grid; grid-template-columns: .9fr 1.1fr; gap: 40px; align-items: start; }
 .signup__aside { position: sticky; top: 96px; overflow: hidden; padding: 32px; border-radius: 20px; background: linear-gradient(160deg, #0b3f8f 0%, #062f6c 55%, #041f4c 100%); color: #fff; box-shadow: 0 24px 50px rgba(4, 31, 76, .3); }
@@ -189,6 +198,8 @@ const perks = [
 .signup__card { padding: 28px; }
 .form { display: flex; flex-direction: column; gap: 18px; }
 .form h2, .success h2 { margin: 0; font-size: 22px; font-weight: 800; }
+.form__sub { margin: -10px 0 0; color: var(--text-secondary); font-size: 14px; }
+.form__sub b { color: var(--primary); }
 .form__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .form__wide { grid-column: 1 / -1; }
 

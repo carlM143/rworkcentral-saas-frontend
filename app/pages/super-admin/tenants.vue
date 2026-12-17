@@ -7,7 +7,7 @@ import {
 } from 'lucide-vue-next'
 import {
   INVOICE_STATUS, TENANT_STATUS, addMonth, daysBetween, fmtDate, peso, todayIso, useSaasData,
-  type Tenant, type TenantStatus,
+  type Tenant, type TenantStatus, limitShort, limitText,
 } from '~/composables/saas/useSaasData'
 
 definePageMeta({ layout: 'super-admin' })
@@ -43,7 +43,7 @@ const counts = computed(() => {
 const tabs: { key: TenantStatus | 'all', label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'active', label: 'Active' },
-  { key: 'trial', label: 'Trial' },
+  { key: 'pending', label: 'Awaiting payment' },
   { key: 'due', label: 'Due' },
   { key: 'grace', label: 'Grace' },
   { key: 'suspended', label: 'No access' },
@@ -51,7 +51,7 @@ const tabs: { key: TenantStatus | 'all', label: string }[] = [
 
 const untilText = (t: Tenant) => {
   const d = daysBetween(today, t.paidUntil)
-  if (t.status === 'trial') return d >= 0 ? `Trial ends in ${d} day(s)` : 'Trial ended'
+  if (t.status === 'pending') return 'First bill not paid yet'
   if (d < 0) return `${Math.abs(d)} day(s) overdue`
   return `${d} day(s) left`
 }
@@ -134,7 +134,7 @@ const changePlan = (t: Tenant, planId: string) => {
                 </div>
               </td>
               <td data-label="Plan"><b>{{ planById(t.planId)?.name }}</b><span class="rw-cell-sub">{{ peso(planById(t.planId)?.price ?? 0) }}/mo</span></td>
-              <td data-label="Employees">{{ t.employees }} / {{ planById(t.planId)?.maxEmployees }}</td>
+              <td data-label="Employees">{{ t.employees }} / {{ limitShort(planById(t.planId)?.maxEmployees ?? 0) }}</td>
               <td data-label="Status"><span class="rw-badge" :class="`rw-badge--${TENANT_STATUS[t.status].tone}`">{{ TENANT_STATUS[t.status].label }}</span></td>
               <td data-label="Paid until">{{ fmtDate(t.paidUntil) }}<span class="rw-cell-sub">{{ untilText(t) }}</span></td>
               <td data-label="Contact">{{ t.contact }}<span class="rw-cell-sub">{{ t.email }}</span></td>
@@ -171,19 +171,19 @@ const changePlan = (t: Tenant, planId: string) => {
             <div class="rw-modal__body">
               <div class="status-box" :class="TENANT_STATUS[selected.status].tone">
                 <span class="rw-badge" :class="`rw-badge--${TENANT_STATUS[selected.status].tone}`">{{ TENANT_STATUS[selected.status].label }}</span>
-                <p>{{ TENANT_STATUS[selected.status].hint }} · {{ selected.status === 'trial' ? 'Trial ends' : 'Paid until' }} <b>{{ fmtDate(selected.paidUntil) }}</b></p>
+                <p>{{ TENANT_STATUS[selected.status].hint }} · {{ selected.status === 'pending' ? 'First bill due' : 'Paid until' }} <b>{{ fmtDate(selected.paidUntil) }}</b></p>
               </div>
 
               <div>
                 <p class="sec-title">Plan</p>
                 <select class="rw-select" :value="selected.planId" @change="changePlan(selected!, ($event.target as HTMLSelectElement).value)">
-                  <option v-for="p in state.plans" :key="p.id" :value="p.id">{{ p.name }} · {{ peso(p.price) }}/mo · up to {{ p.maxEmployees }}</option>
+                  <option v-for="p in state.plans" :key="p.id" :value="p.id">{{ p.name }} · {{ peso(p.price) }}/mo · {{ limitText(p.maxEmployees).toLowerCase() }}</option>
                 </select>
               </div>
 
               <div>
                 <p class="sec-title">Employees used</p>
-                <div class="usage"><b>{{ selected.employees }}</b> of {{ usage.max }}</div>
+                <div class="usage"><b>{{ selected.employees }}</b> of {{ limitShort(usage.max) }}</div>
                 <div class="rw-meter"><span :class="{ warn: usage.pct >= 85 && usage.pct < 100, full: usage.pct >= 100 }" :style="{ width: `${usage.pct}%` }" /></div>
               </div>
 

@@ -17,8 +17,9 @@ const attention = computed(() =>
     .sort((a, b) => ['suspended', 'grace', 'due'].indexOf(a.status) - ['suspended', 'grace', 'due'].indexOf(b.status)),
 )
 
-const trials = computed(() =>
-  state.tenants.filter(t => t.status === 'trial').sort((a, b) => a.paidUntil.localeCompare(b.paidUntil)),
+// New sign-ups whose first bill is not paid yet (no free trial)
+const pendingTenants = computed(() =>
+  state.tenants.filter(t => t.status === 'pending').sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
 )
 
 const payments = computed(() =>
@@ -53,7 +54,7 @@ const dueText = (t: { status: string, paidUntil: string }) => {
     <div class="rw-kpis">
       <div class="rw-kpi"><span class="rw-kpi__icon blue"><Banknote :size="22" /></span><div><small>Monthly revenue</small><strong>{{ peso(stats.mrr) }}</strong><span>From active plans</span></div></div>
       <div class="rw-kpi"><span class="rw-kpi__icon green"><Building2 :size="22" /></span><div><small>Active tenants</small><strong>{{ stats.active }}</strong><span>of {{ stats.tenants }} companies</span></div></div>
-      <div class="rw-kpi"><span class="rw-kpi__icon purple"><Sparkles :size="22" /></span><div><small>Free trials</small><strong>{{ stats.trials }}</strong><span>7-day trials running</span></div></div>
+      <div class="rw-kpi"><span class="rw-kpi__icon purple"><Sparkles :size="22" /></span><div><small>Awaiting payment</small><strong>{{ stats.pending }}</strong><span>New sign-ups, first bill unpaid</span></div></div>
       <div class="rw-kpi"><span class="rw-kpi__icon orange"><AlertTriangle :size="22" /></span><div><small>Need attention</small><strong>{{ stats.attention }}</strong><span>Due, grace or no access</span></div></div>
       <div class="rw-kpi"><span class="rw-kpi__icon red"><Clock4 :size="22" /></span><div><small>Unpaid invoices</small><strong>{{ peso(stats.unpaid) }}</strong><span>Open and overdue</span></div></div>
     </div>
@@ -103,15 +104,15 @@ const dueText = (t: { status: string, paidUntil: string }) => {
         </ul>
       </section>
 
-      <!-- TRIALS -->
+      <!-- NEW SIGN-UPS AWAITING FIRST PAYMENT -->
       <section class="rw-card">
-        <div class="rw-card__head"><div><h3 class="rw-card__title">Trials ending soon</h3><p class="rw-card__sub">First payment link is sent before the trial ends</p></div></div>
+        <div class="rw-card__head"><div><h3 class="rw-card__title">Waiting for first payment</h3><p class="rw-card__sub">New sign-ups; the account opens once the first bill is paid</p></div></div>
         <ul class="list">
-          <li v-for="t in trials" :key="t.id">
-            <div class="list__main"><b>{{ t.name }}</b><small>{{ planById(t.planId)?.name }} · {{ t.employees }} employees</small></div>
-            <span class="list__date">Ends {{ fmtDate(t.paidUntil) }}<small>{{ daysBetween(today, t.paidUntil) }} day(s) left</small></span>
+          <li v-for="t in pendingTenants" :key="t.id">
+            <div class="list__main"><b>{{ t.name }}</b><small>{{ planById(t.planId)?.name }} · {{ t.contact }}</small></div>
+            <span class="list__date">Signed up {{ fmtDate(t.createdAt) }}<small>{{ Math.max(0, daysBetween(t.createdAt, today)) }} day(s) ago</small></span>
           </li>
-          <li v-if="!trials.length" class="rw-empty">No trials running.</li>
+          <li v-if="!pendingTenants.length" class="rw-empty">No sign-ups waiting for payment.</li>
         </ul>
       </section>
 

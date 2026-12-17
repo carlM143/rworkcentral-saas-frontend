@@ -1,22 +1,26 @@
-/**
- * SAMPLE DATA for the SaaS screens (website + Super Admin).
- * Frontend only for now: replace these with API calls once the backend is ready.
- * Prices and limits are placeholders until the final pricing is decided.
- */
+
 import { computed, reactive } from 'vue'
 
-export type TenantStatus = 'trial' | 'active' | 'due' | 'grace' | 'suspended'
+export type TenantStatus = 'pending' | 'active' | 'due' | 'grace' | 'suspended'
 export type InvoiceStatus = 'paid' | 'open' | 'overdue' | 'void'
+
+export interface PlanDiscount {
+  percent: number          // 1–90
+  label: string            // e.g. "Launch promo"
+  endsAt: string | null    // last day of the promo; null = until turned off
+}
 
 export interface Plan {
   id: string
   name: string
   tagline: string
   price: number            // per month, PHP
-  maxEmployees: number
+  maxEmployees: number     // 0 = unlimited
+  highlights: string[]     // short bullets on the website plan cards
   modules: string[]
   popular?: boolean
   active: boolean
+  discount?: PlanDiscount | null
 }
 
 export interface Tenant {
@@ -30,7 +34,7 @@ export interface Tenant {
   status: TenantStatus
   employees: number
   createdAt: string        // YYYY-MM-DD
-  paidUntil: string        // trial end or paid-until date
+  paidUntil: string        // paid-until date (pending: first bill due date)
 }
 
 export interface Invoice {
@@ -46,7 +50,6 @@ export interface Invoice {
   method?: string          // GCash, Maya, QR Ph, Card, Bank transfer (manual)
 }
 
-export const TRIAL_DAYS = 7
 export const GRACE_DAYS = 3
 export const REMIND_DAYS_BEFORE = 7
 
@@ -61,16 +64,20 @@ const state = reactive({
     {
       id: 'starter', name: 'Starter', tagline: 'For small teams getting organized',
       price: 1499, maxEmployees: 25, active: true,
+      highlights: ['Up to 25 employees', 'Employee records (201 file)', 'Attendance / DTR', 'Basic payroll', 'Email support'],
       modules: ['Employees', 'Timekeeping', 'Schedules', 'Leave Management', 'Employee Portal'],
     },
     {
       id: 'pro', name: 'Pro', tagline: 'Complete HR and payroll for growing companies',
       price: 3999, maxEmployees: 100, popular: true, active: true,
+      discount: { percent: 20, label: 'Launch promo', endsAt: '2027-01-31' },
+      highlights: ['Up to 100 employees', 'Everything in Starter', 'Leave management', 'SSS / PhilHealth / Pag-IBIG', 'Payslips & 13th month'],
       modules: ['Employees', 'Timekeeping', 'Schedules', 'Leave Management', 'Payroll', 'Contributions', 'Loans', 'Holiday Management', 'Approval Center', 'Employee Portal'],
     },
     {
       id: 'business', name: 'Business', tagline: 'Multi-company HR with every module',
-      price: 7999, maxEmployees: 300, active: true,
+      price: 7999, maxEmployees: 0, active: true,
+      highlights: ['Unlimited employees', 'Everything in Pro', 'Multi-branch / company', 'Roles & permissions', 'Reports + priority support'],
       modules: [...ALL_MODULES],
     },
   ] as Plan[],
@@ -81,8 +88,8 @@ const state = reactive({
     { id: 3, code: 'TEN-0003', name: 'Mindanao Logistics', contact: 'Ana Cruz', email: 'hr@mindalogistics.com', phone: '0919 555 0103', planId: 'pro', status: 'due', employees: 88, createdAt: '2026-09-18', paidUntil: '2026-12-18' },
     { id: 4, code: 'TEN-0004', name: 'Sunrise Dental Clinic', contact: 'Dr. Liza Tan', email: 'clinic@sunrisedental.ph', phone: '0920 555 0104', planId: 'starter', status: 'grace', employees: 12, createdAt: '2026-10-11', paidUntil: '2026-12-11' },
     { id: 5, code: 'TEN-0005', name: 'Bayview Hotel & Suites', contact: 'Carlo Mendoza', email: 'hr@bayviewhotel.ph', phone: '0921 555 0105', planId: 'business', status: 'active', employees: 214, createdAt: '2026-05-20', paidUntil: '2027-01-20' },
-    { id: 6, code: 'TEN-0006', name: 'Kape Kultura Co.', contact: 'Mae Villanueva', email: 'owner@kapekultura.ph', phone: '0922 555 0106', planId: 'starter', status: 'trial', employees: 9, createdAt: '2026-12-10', paidUntil: '2026-12-17' },
-    { id: 7, code: 'TEN-0007', name: 'Agri-Pro Supply', contact: 'Ramon Garcia', email: 'hr@agripro.ph', phone: '0923 555 0107', planId: 'pro', status: 'trial', employees: 41, createdAt: '2026-12-13', paidUntil: '2026-12-20' },
+    { id: 6, code: 'TEN-0006', name: 'Kape Kultura Co.', contact: 'Mae Villanueva', email: 'owner@kapekultura.ph', phone: '0922 555 0106', planId: 'starter', status: 'pending', employees: 0, createdAt: '2026-12-15', paidUntil: '2026-12-15' },
+    { id: 7, code: 'TEN-0007', name: 'Agri-Pro Supply', contact: 'Ramon Garcia', email: 'hr@agripro.ph', phone: '0923 555 0107', planId: 'pro', status: 'pending', employees: 0, createdAt: '2026-12-16', paidUntil: '2026-12-16' },
     { id: 8, code: 'TEN-0008', name: 'Bright Minds Academy', contact: 'Grace Lim', email: 'admin@brightminds.edu.ph', phone: '0924 555 0108', planId: 'pro', status: 'suspended', employees: 57, createdAt: '2026-07-02', paidUntil: '2026-11-30' },
     { id: 9, code: 'TEN-0009', name: 'Coastal Builders', contact: 'Mark Reyes', email: 'hr@coastalbuilders.ph', phone: '0925 555 0109', planId: 'business', status: 'active', employees: 176, createdAt: '2026-04-15', paidUntil: '2027-01-15' },
     { id: 10, code: 'TEN-0010', name: 'Urban Threads Retail', contact: 'Joy Navarro', email: 'people@urbanthreads.ph', phone: '0926 555 0110', planId: 'starter', status: 'active', employees: 22, createdAt: '2026-11-03', paidUntil: '2027-01-03' },
@@ -108,7 +115,6 @@ const state = reactive({
   ] as Invoice[],
 
   settings: {
-    trialDays: TRIAL_DAYS,
     graceDays: GRACE_DAYS,
     remindDaysBefore: REMIND_DAYS_BEFORE,
     hitpayMode: 'sandbox' as 'sandbox' | 'live',
@@ -127,6 +133,21 @@ const state = reactive({
 })
 
 // ---------- helpers ----------
+/** The promo counts only when it has a % and has not ended yet. */
+export const isDiscountActive = (p?: Plan | null) =>
+  !!p?.discount && p.discount.percent > 0 && (!p.discount.endsAt || p.discount.endsAt >= todayIso())
+
+/** Monthly price after the promo (bills issued while the promo is active use this). */
+export const effectivePrice = (p?: Plan | null) =>
+  !p ? 0 : isDiscountActive(p) ? Math.round(p.price * (1 - p.discount!.percent / 100)) : p.price
+
+/** "Launch promo · until Jan 31, 2027" */
+export const discountText = (p?: Plan | null) =>
+  !isDiscountActive(p) ? '' : `${p!.discount!.label || 'Promo'}${p!.discount!.endsAt ? ` · until ${fmtDate(p!.discount!.endsAt)}` : ''}`
+
+/** "Up to 25 employees" / "Unlimited employees" (maxEmployees 0 = unlimited) */
+export const limitText = (max: number) => (max > 0 ? `Up to ${max} employees` : 'Unlimited employees')
+export const limitShort = (max: number) => (max > 0 ? String(max) : 'Unlimited')
 export const peso = (n: number) =>
   new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', maximumFractionDigits: 0 }).format(n)
 
@@ -157,7 +178,7 @@ export const daysBetween = (from: string, to: string) =>
   Math.round((new Date(`${to}T12:00:00`).getTime() - new Date(`${from}T12:00:00`).getTime()) / 86400000)
 
 export const TENANT_STATUS: Record<TenantStatus, { label: string, tone: string, hint: string }> = {
-  trial: { label: 'Free trial', tone: 'purple', hint: `${TRIAL_DAYS}-day free trial` },
+  pending: { label: 'Awaiting payment', tone: 'purple', hint: 'Signed up; first bill not paid yet' },
   active: { label: 'Active', tone: 'green', hint: 'Paid and in good standing' },
   due: { label: 'Payment due', tone: 'blue', hint: 'Invoice sent, not yet due' },
   grace: { label: 'Grace period', tone: 'orange', hint: `Unpaid; access ends after ${GRACE_DAYS} days` },
@@ -181,7 +202,7 @@ export const useSaasData = () => {
     return {
       tenants: t.length,
       active: t.filter(x => x.status === 'active').length,
-      trials: t.filter(x => x.status === 'trial').length,
+      pending: t.filter(x => x.status === 'pending').length,
       attention: t.filter(x => x.status === 'grace' || x.status === 'suspended' || x.status === 'due').length,
       mrr: paying.reduce((sum, x) => sum + (planById(x.planId)?.price ?? 0), 0),
       employees: t.reduce((sum, x) => sum + x.employees, 0),

@@ -3,7 +3,7 @@
 import { ref } from 'vue'
 import { Check, ChevronDown, Minus } from 'lucide-vue-next'
 import SaasPlanCard from '~/components/saas/SaasPlanCard.vue'
-import { ALL_MODULES, GRACE_DAYS, REMIND_DAYS_BEFORE, TRIAL_DAYS, peso, useSaasData } from '~/composables/saas/useSaasData'
+import { ALL_MODULES, GRACE_DAYS, REMIND_DAYS_BEFORE, limitShort, peso, useSaasData, effectivePrice, isDiscountActive } from '~/composables/saas/useSaasData'
 
 definePageMeta({ layout: 'website' })
 
@@ -11,7 +11,7 @@ const { state } = useSaasData()
 const plans = state.plans.filter(p => p.active)
 
 const faqs = [
-  { q: 'How does the free trial work?', a: `You get every feature of your chosen plan free for ${TRIAL_DAYS} days. No credit card is needed. Before the trial ends we send your first payment link.` },
+  { q: 'When do I pay?', a: 'Right after you sign up, we show your first bill. Your account opens as soon as the payment goes through, and your due date is the same day every month after that.' },
   { q: 'Will you charge my card automatically?', a: 'No. We never save or auto-charge your card. Each month we send a HitPay payment link by email and inside the app, and you pay it yourself.' },
   { q: 'How do I pay?', a: 'Through HitPay: GCash, Maya, QR Ph (any bank or e-wallet app) or credit and debit card. Bank transfer can also be confirmed manually by our team.' },
   { q: 'When is the bill sent?', a: `${REMIND_DAYS_BEFORE} days before your due date. Your due date is the same day every month, counted from when your paid plan started.` },
@@ -27,7 +27,7 @@ const open = ref<number | null>(0)
     <section class="p-hero">
       <div class="rw-container">
         <h1>Simple pricing for every team</h1>
-        <p>Monthly plans, paid when billed. Try any plan free for {{ TRIAL_DAYS }} days.</p>
+        <p>Monthly plans, paid when billed. No long-term contract.</p>
       </div>
     </section>
 
@@ -36,8 +36,8 @@ const open = ref<number | null>(0)
     </section>
 
     <p class="rw-container p-note">
-      Prices in Philippine peso, per company per month. Need more than {{ plans[plans.length - 1]?.maxEmployees }} employees?
-      <a href="mailto:support@rworkcentral.app">Contact us</a> for a custom plan.
+      Prices in Philippine peso, per company per month. Need a custom setup?
+      <NuxtLink to="/site/contact">Contact us</NuxtLink>.
     </p>
 
     <!-- COMPARE -->
@@ -49,13 +49,13 @@ const open = ref<number | null>(0)
             <thead>
               <tr>
                 <th>Module</th>
-                <th v-for="p in plans" :key="p.id" :class="{ popular: p.popular }">{{ p.name }}<small>{{ peso(p.price) }}/mo</small></th>
+                <th v-for="p in plans" :key="p.id" :class="{ popular: p.popular }">{{ p.name }}<small>{{ peso(effectivePrice(p)) }}/mo<template v-if="isDiscountActive(p)"> · {{ p.discount!.percent }}% off</template></small></th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <td>Employees included</td>
-                <td v-for="p in plans" :key="p.id" :class="{ popular: p.popular }"><b>Up to {{ p.maxEmployees }}</b></td>
+                <td v-for="p in plans" :key="p.id" :class="{ popular: p.popular }"><b>{{ limitShort(p.maxEmployees) }}</b></td>
               </tr>
               <tr v-for="m in ALL_MODULES" :key="m">
                 <td>{{ m }}</td>

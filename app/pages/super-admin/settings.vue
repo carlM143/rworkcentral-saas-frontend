@@ -14,7 +14,6 @@ const webhookUrl = 'https://api.rworkcentral.app/api/hitpay/webhook'
 
 const errors = computed(() => {
   const e: Record<string, string> = {}
-  if (!(form.trialDays >= 1 && form.trialDays <= 60)) e.trialDays = '1 to 60 days.'
   if (!(form.graceDays >= 0 && form.graceDays <= 30)) e.graceDays = '0 to 30 days.'
   if (!(form.remindDaysBefore >= 1 && form.remindDaysBefore <= 30)) e.remindDaysBefore = '1 to 30 days.'
   if (!/^\S+@\S+\.\S+$/.test(form.supportEmail)) e.supportEmail = 'Enter a valid email.'
@@ -22,6 +21,7 @@ const errors = computed(() => {
 })
 
 const timeline = computed(() => [
+  { icon: CreditCard, tone: 'green', when: 'On sign-up', title: 'First bill', text: 'No free trial: the account opens once the first bill is paid.' },
   { icon: BellRing, tone: 'blue', when: `${form.remindDaysBefore} days before`, title: 'Bill sent', text: 'HitPay payment link by email and in the app.' },
   { icon: CalendarClock, tone: 'purple', when: 'Due date', title: 'Payment due', text: 'Same day every month.' },
   { icon: ShieldAlert, tone: 'orange', when: `${form.graceDays} day(s) after`, title: 'Grace period', text: 'Red warning in the app; still usable.' },
@@ -48,7 +48,7 @@ const save = () => {
     <div class="rw-page-head">
       <div>
         <h2>Settings</h2>
-        <p>Free trial, billing reminders, grace period and HitPay.</p>
+        <p>Billing reminders, grace period and HitPay.</p>
       </div>
       <button type="submit" class="rw-btn rw-btn--primary"><Save :size="18" /> Save settings</button>
     </div>
@@ -58,7 +58,6 @@ const save = () => {
       <section class="rw-card">
         <div class="rw-card__head"><div><h3 class="rw-card__title">Billing rules</h3><p class="rw-card__sub">Monthly, manual payment. No automatic card charges.</p></div></div>
         <div class="rw-card__body fields">
-          <label class="rw-field"><span class="rw-label">Free trial (days)</span><input v-model.number="form.trialDays" type="number" min="1" class="rw-input" :class="{ 'is-invalid': errors.trialDays }"><span class="rw-hint">New sign-ups get this many free days.</span><span v-if="errors.trialDays" class="rw-error">{{ errors.trialDays }}</span></label>
           <label class="rw-field"><span class="rw-label">Send bill before due date (days)</span><input v-model.number="form.remindDaysBefore" type="number" min="1" class="rw-input" :class="{ 'is-invalid': errors.remindDaysBefore }"><span v-if="errors.remindDaysBefore" class="rw-error">{{ errors.remindDaysBefore }}</span></label>
           <label class="rw-field"><span class="rw-label">Grace period after due date (days)</span><input v-model.number="form.graceDays" type="number" min="0" class="rw-input" :class="{ 'is-invalid': errors.graceDays }"><span class="rw-hint">After this, access is paused until paid.</span><span v-if="errors.graceDays" class="rw-error">{{ errors.graceDays }}</span></label>
           <label class="rw-field"><span class="rw-label"><Mail :size="13" /> Support email</span><input v-model="form.supportEmail" type="email" class="rw-input" :class="{ 'is-invalid': errors.supportEmail }"><span v-if="errors.supportEmail" class="rw-error">{{ errors.supportEmail }}</span></label>
@@ -122,6 +121,7 @@ const save = () => {
 .tl li:not(:last-child)::before { content: ''; position: absolute; top: 40px; bottom: 2px; left: 19px; width: 2px; background: var(--border); }
 .tl__icon { display: grid; flex-shrink: 0; place-items: center; width: 40px; height: 40px; border-radius: 50%; }
 .tl__icon.blue { background: var(--primary-soft); color: var(--primary); }
+.tl__icon.green { background: var(--green-soft); color: var(--green); }
 .tl__icon.purple { background: var(--purple-soft); color: var(--purple); }
 .tl__icon.orange { background: var(--orange-soft); color: var(--orange); }
 .tl__icon.red { background: var(--red-soft); color: var(--red); }

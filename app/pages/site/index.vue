@@ -5,7 +5,7 @@ import {
   HandCoins, Landmark, QrCode, ShieldCheck, Smartphone, UserPlus, Users, Wallet, Workflow,
 } from 'lucide-vue-next'
 import SaasPlanCard from '~/components/saas/SaasPlanCard.vue'
-import { GRACE_DAYS, TRIAL_DAYS, useSaasData } from '~/composables/saas/useSaasData'
+import { GRACE_DAYS, useSaasData } from '~/composables/saas/useSaasData'
 
 definePageMeta({ layout: 'website' })
 
@@ -24,24 +24,47 @@ const features = [
 ]
 
 const steps = [
-  { icon: UserPlus, title: `Start your ${TRIAL_DAYS}-day free trial`, text: 'Sign up with your company details. No credit card needed.' },
-  { icon: Users, title: 'Set up your company', text: 'Add departments, schedules and employees, or import them from a file.' },
+  { icon: UserPlus, title: 'Sign up and choose a plan', text: 'Create your company account in minutes and pick the plan that fits your team.' },
+  { icon: Users, title: 'Pay and set up your company', text: 'Pay your first bill, then add departments, schedules and employees, or import them from a file.' },
   { icon: CreditCard, title: 'Pay monthly when billed', text: 'We send a payment link each month. Pay with GCash, Maya, QR Ph or card.' },
 ]
 
 const highlights = [
   { value: '13', label: 'HR modules' },
   { value: 'PH', label: 'SSS · PhilHealth · Pag-IBIG · BIR' },
-  { value: `${TRIAL_DAYS} days`, label: 'Free trial' },
+  { value: 'Monthly', label: 'No long-term contract' },
   { value: '24/7', label: 'Web & mobile access' },
 ]
+
+// Floating dots in the hero background: fixed positions so they do not jump between renders
+const sparkStyle = (n: number) => {
+  const left = (n * 37) % 100
+  const top = 20 + ((n * 53) % 75)
+  return {
+    left: `${left}%`,
+    top: `${top}%`,
+    animationDuration: `${6 + (n % 5) * 1.6}s`,
+    animationDelay: `${(n * 0.7) % 6}s`,
+  }
+}
 </script>
 
 <template>
   <div class="landing">
     <!-- HERO -->
     <section class="hero">
-      <div class="hero__glow" aria-hidden="true" />
+      <!-- Background: grid lines, moving light orbs, a light beam and floating dots -->
+      <div class="hero__bg" aria-hidden="true">
+        <div class="hero__grid-lines" />
+        <span class="hero__orb hero__orb--1" />
+        <span class="hero__orb hero__orb--2" />
+        <span class="hero__orb hero__orb--3" />
+        <span class="hero__beam" />
+        <span v-for="n in 14" :key="n" class="hero__spark" :style="sparkStyle(n)" />
+        <svg class="hero__wave" viewBox="0 0 1440 120" preserveAspectRatio="none">
+          <path d="M0,64 C240,112 480,16 720,48 C960,80 1200,112 1440,56 L1440,120 L0,120 Z" />
+        </svg>
+      </div>
       <div class="rw-container hero__grid">
         <div class="hero__copy">
           <span class="hero__eyebrow"><BadgeCheck :size="16" /> Built for Philippine companies</span>
@@ -52,12 +75,12 @@ const highlights = [
           </p>
           <div class="hero__cta">
             <NuxtLink to="/site/signup" class="rw-btn rw-btn--primary rw-btn--lg">
-              Start {{ TRIAL_DAYS }}-day free trial <ArrowRight :size="18" />
+              Get started <ArrowRight :size="18" />
             </NuxtLink>
             <NuxtLink to="/site/pricing" class="rw-btn rw-btn--lg hero__ghost">See pricing</NuxtLink>
           </div>
           <ul class="hero__notes">
-            <li><CheckCircle2 :size="16" /> No credit card needed</li>
+            <li><CheckCircle2 :size="16" /> No long-term contract</li>
             <li><CheckCircle2 :size="16" /> Pay monthly, no auto-charge</li>
           </ul>
         </div>
@@ -171,7 +194,7 @@ const highlights = [
         <header class="section__head rw-reveal">
           <span class="section__eyebrow">Pricing</span>
           <h2>Simple monthly plans</h2>
-          <p>Start free for {{ TRIAL_DAYS }} days. Choose a plan when you are ready.</p>
+          <p>Pay monthly. Move up or down anytime.</p>
         </header>
         <div class="plans rw-reveal">
           <SaasPlanCard v-for="p in state.plans.filter(x => x.active)" :key="p.id" :plan="p" compact />
@@ -202,8 +225,8 @@ const highlights = [
     <section class="cta">
       <div class="rw-container cta__inner rw-reveal">
         <h2>Ready to simplify HR?</h2>
-        <p>Try every feature free for {{ TRIAL_DAYS }} days. No credit card needed.</p>
-        <NuxtLink to="/site/signup" class="rw-btn rw-btn--lg cta__btn">Start free trial <ArrowRight :size="18" /></NuxtLink>
+        <p>Sign up in minutes and pay monthly with GCash, Maya, QR Ph or card.</p>
+        <NuxtLink to="/site/signup" class="rw-btn rw-btn--lg cta__btn">Get started <ArrowRight :size="18" /></NuxtLink>
       </div>
     </section>
   </div>
@@ -212,7 +235,44 @@ const highlights = [
 <style scoped>
 /* HERO */
 .hero { position: relative; overflow: hidden; padding: 72px 0 96px; background: linear-gradient(180deg, #06285d 0%, #062f6c 55%, #0b3f8f 100%); color: #fff; }
-.hero__glow { position: absolute; top: -200px; right: -160px; width: 620px; height: 620px; border-radius: 50%; background: radial-gradient(circle, rgba(50, 124, 255, .45), transparent 65%); pointer-events: none; }
+.hero { isolation: isolate; }
+/* Modern background: subtle grid, slow-moving light orbs, a diagonal beam, floating dots */
+.hero__bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.hero__grid-lines {
+  position: absolute; inset: -1px;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, .06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, .06) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 60% 40%, #000 30%, transparent 80%);
+  mask-image: radial-gradient(ellipse 75% 65% at 60% 40%, #000 30%, transparent 80%);
+}
+.hero__orb { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .55; will-change: transform; }
+.hero__orb--1 { top: -180px; right: -120px; width: 560px; height: 560px; background: radial-gradient(circle, #327cff, transparent 65%); animation: hero-float-1 18s ease-in-out infinite; }
+.hero__orb--2 { bottom: -220px; left: -160px; width: 520px; height: 520px; background: radial-gradient(circle, #7c4dff, transparent 65%); opacity: .4; animation: hero-float-2 22s ease-in-out infinite; }
+.hero__orb--3 { top: 30%; left: 38%; width: 340px; height: 340px; background: radial-gradient(circle, #22d3ee, transparent 65%); opacity: .22; animation: hero-float-3 26s ease-in-out infinite; }
+.hero__beam {
+  position: absolute; top: -40%; left: 52%; width: 180px; height: 180%;
+  background: linear-gradient(180deg, transparent, rgba(127, 176, 255, .16), transparent);
+  transform: rotate(28deg); filter: blur(8px);
+  animation: hero-beam 9s ease-in-out infinite;
+}
+.hero__spark {
+  position: absolute; width: 4px; height: 4px; border-radius: 50%;
+  background: #bfd6ff; box-shadow: 0 0 10px 2px rgba(127, 176, 255, .7);
+  opacity: 0; animation: hero-spark linear infinite;
+}
+.hero__wave { position: absolute; right: 0; bottom: -1px; left: 0; width: 100%; height: 70px; }
+.hero__wave path { fill: rgba(255, 255, 255, .04); }
+@keyframes hero-float-1 { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-80px, 60px) scale(1.12); } }
+@keyframes hero-float-2 { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(90px, -50px) scale(1.08); } }
+@keyframes hero-float-3 { 0%, 100% { transform: translate(0, 0); } 33% { transform: translate(-120px, 40px); } 66% { transform: translate(80px, -60px); } }
+@keyframes hero-beam { 0%, 100% { opacity: .35; transform: translateX(-60px) rotate(28deg); } 50% { opacity: 1; transform: translateX(60px) rotate(28deg); } }
+@keyframes hero-spark { 0% { opacity: 0; transform: translateY(0); } 15% { opacity: .9; } 85% { opacity: .6; } 100% { opacity: 0; transform: translateY(-140px); } }
+@media (prefers-reduced-motion: reduce) {
+  .hero__orb, .hero__beam, .hero__spark { animation: none; }
+  .hero__spark { opacity: .5; }
+}
 .hero__grid { position: relative; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: clamp(40px, 6vw, 96px); }
 .hero__eyebrow { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border: 1px solid rgba(255, 255, 255, .18); border-radius: 999px; background: rgba(255, 255, 255, .06); color: #b9d3ff; font-size: 13px; font-weight: 600; }
 .hero h1 { margin: 18px 0 16px; font-size: clamp(34px, 5vw, 56px); font-weight: 800; line-height: 1.08; letter-spacing: -1.2px; }

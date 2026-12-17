@@ -1,26 +1,33 @@
-<!--
-  Public website of RWorkCentral (SaaS): Landing, Pricing, Sign up.
-  Navy header with the white logo (same as the HRIS sidebar), works in light and dark mode.
--->
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Menu, X } from 'lucide-vue-next'
+import { ArrowUp, Menu, X } from 'lucide-vue-next'
 import SaasThemeToggle from '~/components/saas/SaasThemeToggle.vue'
 import '~/assets/css/saas.css'
 
 const route = useRoute()
 const menuOpen = ref(false)
 const scrolled = ref(false)
+const showTop = ref(false)
 
 const links = [
   { label: 'Features', to: '/site#features' },
   { label: 'How it works', to: '/site#how' },
   { label: 'Pricing', to: '/site/pricing' },
   { label: 'FAQ', to: '/site/pricing#faq' },
+  { label: 'Contact', to: '/site/contact' },
 ]
 
-const onScroll = () => { scrolled.value = window.scrollY > 8 }
+const onScroll = () => {
+  scrolled.value = window.scrollY > 8
+  // "Back to top" appears after scrolling down a bit
+  showTop.value = window.scrollY > 500
+}
+
+const backToTop = () => {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
+}
 
 // Fade-in of sections while scrolling (elements with class "rw-reveal")
 let observer: IntersectionObserver | null = null
@@ -77,7 +84,7 @@ const year = new Date().getFullYear()
         <div class="site-actions">
           <SaasThemeToggle light />
           <NuxtLink to="/auth/login" class="site-login">Log in</NuxtLink>
-          <NuxtLink to="/site/signup" class="rw-btn rw-btn--primary rw-btn--sm site-cta">Start free trial</NuxtLink>
+          <NuxtLink to="/site/signup" class="rw-btn rw-btn--primary rw-btn--sm site-cta">Get started</NuxtLink>
           <button type="button" class="rw-icon-btn site-burger" aria-label="Open menu" @click="menuOpen = true">
             <Menu :size="22" />
           </button>
@@ -96,7 +103,7 @@ const year = new Date().getFullYear()
           <NuxtLink v-for="l in links" :key="l.label" :to="l.to" class="site-mobile__link">{{ l.label }}</NuxtLink>
           <div class="site-mobile__cta">
             <NuxtLink to="/auth/login" class="rw-btn rw-btn--secondary rw-btn--block">Log in</NuxtLink>
-            <NuxtLink to="/site/signup" class="rw-btn rw-btn--primary rw-btn--block">Start 7-day free trial</NuxtLink>
+            <NuxtLink to="/site/signup" class="rw-btn rw-btn--primary rw-btn--block">Get started</NuxtLink>
           </div>
         </div>
       </div>
@@ -107,6 +114,20 @@ const year = new Date().getFullYear()
     </main>
 
     <!-- FOOTER -->
+    <!-- Back to top (bottom right) -->
+    <Transition name="to-top">
+      <button
+        v-if="showTop"
+        type="button"
+        class="site-to-top"
+        aria-label="Back to top"
+        title="Back to top"
+        @click="backToTop"
+      >
+        <ArrowUp :size="20" :stroke-width="2.4" />
+      </button>
+    </Transition>
+
     <footer class="site-footer">
       <div class="rw-container site-footer__grid">
         <div class="site-footer__brand">
@@ -117,11 +138,11 @@ const year = new Date().getFullYear()
           <h4>Product</h4>
           <NuxtLink to="/site#features">Features</NuxtLink>
           <NuxtLink to="/site/pricing">Pricing</NuxtLink>
-          <NuxtLink to="/site/signup">Free trial</NuxtLink>
+          <NuxtLink to="/site/signup">Sign up</NuxtLink>
         </div>
         <div>
           <h4>Company</h4>
-          <a href="mailto:support@rworkcentral.app">Contact us</a>
+          <NuxtLink to="/site/contact">Contact us</NuxtLink>
           <NuxtLink to="/site/pricing#faq">FAQ</NuxtLink>
           <NuxtLink to="/auth/login">Log in</NuxtLink>
         </div>
@@ -145,12 +166,14 @@ const year = new Date().getFullYear()
   transition: box-shadow .2s ease, background .2s ease;
 }
 .site-header.is-scrolled { box-shadow: 0 8px 24px rgba(4, 20, 50, .35); }
-.site-header__inner { display: flex; align-items: center; gap: 24px; height: 76px; }
+/* Logo left, menu centered, buttons right */
+.site-header__inner { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; height: 76px; }
+.site-logo { justify-self: start; }
 .site-logo img { display: block; width: 138px; height: 42px; object-fit: contain; object-position: left center; }
-.site-nav { display: flex; gap: 8px; margin-left: 28px; }
+.site-nav { display: flex; justify-content: center; gap: 8px; }
 .site-nav__link { padding: 8px 12px; border-radius: 8px; color: #c9d8ee; font-size: 14px; font-weight: 500; transition: background .18s, color .18s; }
 .site-nav__link:hover, .site-nav__link.on { background: rgba(255, 255, 255, .08); color: #fff; }
-.site-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.site-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .site-login { padding: 8px 12px; color: #e3ecf8; font-size: 14px; font-weight: 600; }
 .site-login:hover { color: #fff; }
 .site-burger { display: none; color: #fff; }
@@ -172,6 +195,19 @@ const year = new Date().getFullYear()
 
 .site-main { min-height: 60vh; }
 
+.site-to-top {
+  position: fixed; right: clamp(16px, 3vw, 32px); bottom: clamp(16px, 3vw, 32px); z-index: 60;
+  display: grid; place-items: center; width: 48px; height: 48px; padding: 0;
+  border: 1px solid rgba(255, 255, 255, .18); border-radius: 50%;
+  background: linear-gradient(135deg, #1e6df3, #327cff); color: #fff;
+  box-shadow: 0 10px 28px rgba(30, 109, 243, .45);
+  cursor: pointer; transition: transform .18s ease, box-shadow .18s ease;
+}
+.site-to-top:hover { transform: translateY(-3px); box-shadow: 0 14px 34px rgba(30, 109, 243, .55); }
+.site-to-top:focus-visible { outline: 3px solid #bfd6ff; outline-offset: 3px; }
+.to-top-enter-active, .to-top-leave-active { transition: opacity .2s ease, transform .2s ease; }
+.to-top-enter-from, .to-top-leave-to { opacity: 0; transform: translateY(12px) scale(.9); }
+
 .site-footer { margin-top: 0; padding: 56px 0 24px; background: linear-gradient(180deg, #062f6c, #041f4c); color: #aac0dc; }
 .site-footer__grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1.6fr; gap: 48px; }
 .site-footer__brand img { width: 150px; height: 46px; object-fit: contain; object-position: left; }
@@ -184,6 +220,7 @@ const year = new Date().getFullYear()
 
 @media (max-width: 960px) {
   .site-nav, .site-login { display: none; }
+  .site-header__inner { grid-template-columns: 1fr auto; }
   .site-burger { display: inline-grid; }
   .site-footer__grid { grid-template-columns: 1fr 1fr; }
 }

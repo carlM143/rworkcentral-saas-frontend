@@ -1,14 +1,7 @@
-/**
- * Billing of the signed-in company (tenant) inside the HRIS.
- * SAMPLE DATA for now: the "preview state" lets you see every situation
- * (trial, active, due, grace period, no access) before the backend exists.
- * Later this reads GET /admin/billing from Laravel.
- */
 import { computed, reactive, watch } from 'vue'
 import {
-  GRACE_DAYS, REMIND_DAYS_BEFORE, TRIAL_DAYS, addDays, addMonth, daysBetween, fmtDate, peso, todayIso,
-  useSaasData, type InvoiceStatus, type TenantStatus,
-} from './useSaasData'
+  GRACE_DAYS, REMIND_DAYS_BEFORE, addDays, addMonth, daysBetween, fmtDate, peso, todayIso,
+  useSaasData, type InvoiceStatus, type TenantStatus, effectivePrice } from './useSaasData'
 
 export interface TenantInvoice {
   number: string
@@ -22,11 +15,11 @@ export interface TenantInvoice {
 }
 
 const PREVIEW_KEY = 'rw-billing-preview'
-const ORDER: TenantStatus[] = ['trial', 'active', 'due', 'grace', 'suspended']
+const ORDER: TenantStatus[] = ['pending', 'active', 'due', 'grace', 'suspended']
 
 const state = reactive({
   ready: false,
-  status: 'trial' as TenantStatus,
+  status: 'pending' as TenantStatus,
   planId: 'pro',
   employees: 19,
   paidUntil: '',
@@ -38,7 +31,7 @@ const periodText = (from: string) => `${fmtDate(from)} – ${fmtDate(addDays(add
 /** Builds sample dates for a status, counted from today. */
 const applyPreset = (status: TenantStatus) => {
   const { planById } = useSaasData()
-  const price = planById(state.planId)?.price ?? 0
+  const price = effectivePrice(planById(state.planId)) // promo price while a promo is on
   const today = todayIso()
   const history: TenantInvoice[] = [
     { number: 'INV-2026-0098', period: periodText(addDays(today, -40)), amount: price, issuedAt: addDays(today, -47), dueAt: addDays(today, -40), status: 'paid', paidAt: addDays(today, -42), method: 'GCash' },
@@ -46,9 +39,10 @@ const applyPreset = (status: TenantStatus) => {
   ]
 
   state.status = status
-  if (status === 'trial') {
-    state.paidUntil = addDays(today, 4)
-    state.invoices = [{ number: 'INV-2026-0144', period: periodText(state.paidUntil), amount: price, issuedAt: addDays(today, -3), dueAt: state.paidUntil, status: 'open' }]
+  if (status === 'pending') {
+    // Just signed up: the first bill is due now
+    state.paidUntil = today
+    state.invoices = [{ number: 'INV-2026-0144', period: periodText(today), amount: price, issuedAt: today, dueAt: today, status: 'open' }]
   } else if (status === 'active') {
     state.paidUntil = addDays(today, 20)
     state.invoices = [{ number: 'INV-2026-0121', period: periodText(addDays(today, -10)), amount: price, issuedAt: addDays(today, -17), dueAt: addDays(today, -10), status: 'paid', paidAt: addDays(today, -11), method: 'Maya' }, ...history]
@@ -70,7 +64,7 @@ const load = () => {
   try { saved = JSON.parse(localStorage.getItem(PREVIEW_KEY) || '{}') } catch { /* ignore */ }
   if (saved.planId) state.planId = saved.planId
   if (typeof saved.employees === 'number') state.employees = saved.employees
-  applyPreset(saved.status && ORDER.includes(saved.status) ? saved.status : 'trial')
+  applyPreset(saved.status && ORDER.includes(saved.status) ? saved.status : 'pending')
   state.ready = true
 }
 
@@ -89,22 +83,18 @@ export const useTenantBilling = () => {
   const accessEnds = computed(() => addDays(state.paidUntil, GRACE_DAYS))
   const openInvoice = computed(() => state.invoices.find(i => i.status === 'open' || i.status === 'overdue') ?? null)
   const limit = computed(() => plan.value?.maxEmployees ?? 0)
+  // limit 0 = unlimited plan: never at limit
   const atLimit = computed(() => limit.value > 0 && state.employees >= limit.value)
   const usagePct = computed(() => (limit.value ? Math.min(100, Math.round((state.employees / limit.value) * 100)) : 0))
 
-  /** Whole company is locked out (unpaid after the grace period). */
-  const isLocked = computed(() => state.ready && state.status === 'suspended')
+  /** Whole company is locked out: first bill not paid yet, or unpaid after the grace period. Only Billing opens. */
+  const isLocked = computed(() => state.ready && (state.status === 'pending' || state.status === 'suspended'))
 
   /** Banner at the top of the HRIS, or null when nothing to say. */
   const banner = computed(() => {
     if (!state.ready) return null
     const inv = openInvoice.value
     switch (state.status) {
-      case 'trial':
-        return {
-          tone: 'purple' as const, dismissible: true, action: 'View billing',
-          text: `Free trial: ${Math.max(0, daysLeft.value)} day(s) left. Pay your first bill before ${fmtDate(state.paidUntil)} to keep using RWorkCentral.`,
-        }
       case 'due':
         return {
           tone: 'blue' as const, dismissible: true, action: 'Pay now',
@@ -139,6 +129,6 @@ export const useTenantBilling = () => {
   return {
     state, plans: computed(() => saas.plans.filter(p => p.active)), plan, daysLeft, accessEnds, openInvoice,
     limit, atLimit, usagePct, isLocked, banner, markPaid, changePlan, setPreview,
-    TRIAL_DAYS, GRACE_DAYS, PREVIEW_STATES: ORDER,
+    GRACE_DAYS, PREVIEW_STATES: ORDER,
   }
 }

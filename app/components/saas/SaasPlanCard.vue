@@ -1,9 +1,15 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { Check } from 'lucide-vue-next'
 import type { Plan } from '~/composables/saas/useSaasData'
-import { peso, TRIAL_DAYS } from '~/composables/saas/useSaasData'
+import { limitText, peso, discountText, effectivePrice, isDiscountActive } from '~/composables/saas/useSaasData'
 
-defineProps<{ plan: Plan, compact?: boolean }>()
+const props = defineProps<{ plan: Plan, compact?: boolean }>()
+
+// Website bullets; plans made in Super Admin without bullets show the limit and first modules
+const bullets = computed(() => props.plan.highlights?.length
+  ? props.plan.highlights
+  : [limitText(props.plan.maxEmployees), ...props.plan.modules.slice(0, 4)])
 </script>
 
 <template>
@@ -12,26 +18,28 @@ defineProps<{ plan: Plan, compact?: boolean }>()
     <h3 class="plan__name">{{ plan.name }}</h3>
     <p class="plan__tagline">{{ plan.tagline }}</p>
 
-    <div class="plan__price">
-      <strong>{{ peso(plan.price) }}</strong>
-      <span>/ month</span>
+    <div v-if="isDiscountActive(plan)" class="plan__promo">
+      <span class="plan__off">{{ plan.discount!.percent }}% OFF</span>
+      <small>{{ discountText(plan) }}</small>
     </div>
-    <p class="plan__limit">Up to <b>{{ plan.maxEmployees }}</b> employees</p>
+    <div class="plan__price">
+      <strong>{{ peso(effectivePrice(plan)) }}</strong>
+      <span>/ month</span>
+      <s v-if="isDiscountActive(plan)" class="plan__was">{{ peso(plan.price) }}</s>
+    </div>
+    <p class="plan__limit"><b>{{ limitText(plan.maxEmployees) }}</b></p>
 
     <NuxtLink
       :to="{ path: '/site/signup', query: { plan: plan.id } }"
       class="rw-btn rw-btn--block"
       :class="plan.popular ? 'rw-btn--primary' : 'rw-btn--secondary'"
     >
-      Start {{ TRIAL_DAYS }}-day free trial
+      Select {{ plan.name }}
     </NuxtLink>
 
     <ul class="plan__features">
-      <li v-for="m in (compact ? plan.modules.slice(0, 6) : plan.modules)" :key="m">
-        <Check :size="16" :stroke-width="2.5" /> {{ m }}
-      </li>
-      <li v-if="compact && plan.modules.length > 6" class="plan__more">
-        + {{ plan.modules.length - 6 }} more modules
+      <li v-for="h in bullets" :key="h">
+        <Check :size="16" :stroke-width="2.5" /> {{ h }}
       </li>
     </ul>
   </article>
@@ -53,7 +61,11 @@ defineProps<{ plan: Plan, compact?: boolean }>()
 }
 .plan__name { margin: 0; font-size: 20px; font-weight: 700; }
 .plan__tagline { min-height: 42px; margin: 6px 0 18px; color: var(--text-secondary); font-size: 14px; }
-.plan__price { display: flex; align-items: baseline; gap: 6px; }
+.plan__price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.plan__was { color: var(--text-muted); font-size: 16px; font-weight: 600; }
+.plan__promo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.plan__off { padding: 3px 9px; border-radius: 999px; background: linear-gradient(135deg, #f97316, #ef4444); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .4px; box-shadow: 0 4px 12px rgba(239, 68, 68, .3); }
+.plan__promo small { color: #f97316; font-size: 12px; font-weight: 600; }
 .plan__price strong { font-size: 36px; font-weight: 800; letter-spacing: -1px; }
 .plan__price span { color: var(--text-secondary); font-size: 14px; }
 .plan__limit { margin: 6px 0 20px; color: var(--text-secondary); font-size: 14px; }
