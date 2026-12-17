@@ -1,16 +1,17 @@
 <!--
   Super Admin portal (platform owner): manages every client company (tenant),
-  plans, invoices and platform settings. Same look as the HRIS admin layout.
+  plans, inquiries and platform settings. Same look as the HRIS admin layout.
 -->
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Building2, ChevronDown, CreditCard, ExternalLink, LayoutDashboard, LogOut, Menu,
-  Package, ReceiptText, Settings, ShieldCheck, X,
+  Package, Inbox, Settings, ShieldCheck, X,
 } from 'lucide-vue-next'
 import SaasThemeToggle from '~/components/saas/SaasThemeToggle.vue'
 import { useSaasData } from '~/composables/saas/useSaasData'
+import { useInquiries } from '~/composables/saas/useInquiries'
 import { useSuperAdminAuth } from '~/composables/saas/useSuperAdminAuth'
 import '~/assets/css/saas.css'
 
@@ -24,14 +25,15 @@ const signOut = async () => {
   await router.replace('/super-admin/login')
 }
 const { stats } = useSaasData()
+const { newCount } = useInquiries()
 const sidebarOpen = ref(false)
 const userMenu = ref(false)
 
 const menu = computed(() => [
   { label: 'Dashboard', to: '/super-admin', icon: LayoutDashboard },
-  { label: 'Tenants', to: '/super-admin/tenants', icon: Building2, badge: stats.value.attention },
+  { label: 'Tenants', to: '/super-admin/tenants', icon: Building2, badge: stats.value.pending, hint: 'awaiting payment' },
   { label: 'Plans', to: '/super-admin/plans', icon: Package },
-  { label: 'Invoices', to: '/super-admin/invoices', icon: ReceiptText },
+  { label: 'Inquiries', to: '/super-admin/inquiries', icon: Inbox, badge: newCount.value, hint: 'new inquiries' },
   { label: 'Settings', to: '/super-admin/settings', icon: Settings },
 ])
 
@@ -74,7 +76,7 @@ watch(() => route.path, () => {
         >
           <component :is="item.icon" :size="19" :stroke-width="1.9" />
           <span>{{ item.label }}</span>
-          <b v-if="item.badge" class="sa-link__badge" :title="`${item.badge} tenant(s) need attention`">{{ item.badge }}</b>
+          <b v-if="item.badge" class="sa-link__badge" :title="`${item.badge} ${item.hint}`">{{ item.badge }}</b>
         </NuxtLink>
 
         <p class="sa-menu__title">Shortcuts</p>
@@ -88,7 +90,7 @@ watch(() => route.path, () => {
         <CreditCard :size="16" />
         <div>
           <strong>Payments by HitPay</strong>
-          <span>Manual monthly payment links</span>
+          <span>Payment links and manual payments</span>
         </div>
       </div>
     </aside>

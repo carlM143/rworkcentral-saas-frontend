@@ -1,9 +1,26 @@
+<!--
+  Website › Checkout (step 3 of the subscription flow)
+  Choose a plan → Register → Pay via HitPay → Account activated → Log in
+
+  States: pay ("Continue to HitPay") · paid (Payment successful + Account activated)
+          · failed (error + Try again).
+
+  The customer pays on HitPay's own page (HitPay shows the payment options), and the
+  money goes straight to the company's HitPay account.
+
+  SAMPLE (frontend only). Later:
+  - "Continue to HitPay" calls Laravel, which creates the HitPay payment request and
+    returns its URL → window.location.href = url.
+  - HitPay sends the payer back here with ?ref=…&status=completed|failed|canceled.
+  - The account is opened by the HitPay WEBHOOK (not by this page): this page asks
+    Laravel for the status and only shows it.
+-->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  AlertTriangle, ArrowRight, CalendarCheck, CheckCircle2, Clock3, CreditCard, FlaskConical,
-  LockKeyhole, Mail, QrCode, RotateCcw, ShieldCheck, Smartphone,
+  AlertTriangle, ArrowRight, CalendarCheck, CheckCircle2, ExternalLink, FlaskConical,
+  LockKeyhole, Mail, RotateCcw, ShieldCheck,
 } from 'lucide-vue-next'
 import { fmtDate, limitText, peso, useSaasData } from '~/composables/saas/useSaasData'
 import { useSignupFlow } from '~/composables/saas/useSignupFlow'
@@ -19,34 +36,7 @@ const reg = computed(() => flow.state.current)
 const plan = computed(() => (reg.value ? planById(reg.value.planId) : undefined))
 const status = computed(() => reg.value?.status ?? null)
 
-// ---------- payment method tabs ----------
-const METHODS = [
-  { key: 'qr', label: 'QR Ph', icon: QrCode },
-  { key: 'gcash', label: 'GCash', icon: Smartphone },
-  { key: 'card', label: 'Card', icon: CreditCard },
-] as const
-const method = ref<typeof METHODS[number]['key']>('qr')
-const methodName = computed(() => METHODS.find(m => m.key === method.value)?.label ?? 'QR Ph')
-
-// ---------- countdown (payment link expiry) ----------
-const now = ref(Date.now())
-let timer: ReturnType<typeof setInterval> | undefined
-const secondsLeft = computed(() => {
-  if (!reg.value) return 0
-  return Math.max(0, Math.floor((new Date(reg.value.expiresAt).getTime() - now.value) / 1000))
-})
-const countdown = computed(() => {
-  const m = Math.floor(secondsLeft.value / 60)
-  const s = secondsLeft.value % 60
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
-})
-watch(secondsLeft, (left) => {
-  if (left === 0 && status.value === 'pending') flow.markFailed('expired')
-})
-
 onMounted(() => {
-  timer = setInterval(() => { now.value = Date.now() }, 1000)
-
   // Back from HitPay with a status in the URL
   const s = String(route.query.status ?? '')
   if (reg.value?.status === 'pending') {
@@ -54,20 +44,27 @@ onMounted(() => {
     else if (s === 'failed' || s === 'canceled') flow.markFailed('failed')
   }
 })
-onBeforeUnmount(() => clearInterval(timer))
 
 // ---------- actions ----------
-const confirming = ref(false)
+const redirecting = ref(false)  // "Opening HitPay…"
+const atHitPay = ref(false)     // SAMPLE: pretend the customer is on HitPay's page
 
-/** SAMPLE: pretend HitPay's webhook confirmed the payment. */
-const simulatePaid = async () => {
-  confirming.value = true
-  await new Promise(r => setTimeout(r, 1500))
-  confirming.value = false
-  flow.markPaid(methodName.value)
+/** Later: const { url } = await $api.post('/saas/checkout', { ref }); window.location.href = url */
+const goToHitPay = async () => {
+  redirecting.value = true
+  await new Promise(r => setTimeout(r, 1200))
+  redirecting.value = false
+  atHitPay.value = true
+}
+
+/** SAMPLE: what HitPay does when it sends the customer back here. */
+const simulateReturn = async (result: 'completed' | 'failed') => {
+  atHitPay.value = false
+  await router.replace({ path: '/site/checkout', query: { ref: reg.value?.ref, status: result } })
+  if (result === 'completed') flow.markPaid('HitPay')
+  else flow.markFailed('failed')
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
-const simulateFailed = () => flow.markFailed('failed')
 
 const tryAgain = async () => {
   const refNo = flow.retry()
@@ -79,23 +76,6 @@ const goToLogin = async () => {
   await router.push('/auth/login')
 }
 
-// ---------- sample QR (drawn from the reference, so it changes per payment) ----------
-const QR_SIZE = 25
-const qrCells = computed(() => {
-  const seed = (reg.value?.ref ?? 'RWORK').split('').reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7)
-  let x = seed || 1
-  const rand = () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return ((x >>> 0) % 100) / 100 }
-  const inFinder = (r: number, c: number) =>
-    (r < 8 && c < 8) || (r < 8 && c >= QR_SIZE - 8) || (r >= QR_SIZE - 8 && c < 8)
-  const cells: { r: number, c: number }[] = []
-  for (let r = 0; r < QR_SIZE; r++) {
-    for (let c = 0; c < QR_SIZE; c++) {
-      if (!inFinder(r, c) && rand() > 0.52) cells.push({ r, c })
-    }
-  }
-  return cells
-})
-const finders = [[0, 0], [0, QR_SIZE - 7], [QR_SIZE - 7, 0]]
 </script>
 
 <template>
@@ -126,67 +106,37 @@ const finders = [[0, 0], [0, QR_SIZE - 7], [QR_SIZE - 7, 0]]
               <span class="co-hitpay__secure"><LockKeyhole :size="14" /> Secure checkout</span>
             </div>
 
-            <h1>Scan to pay</h1>
-            <p class="co-sub">Pay with QR Ph, GCash or card. Your account is activated as soon as the payment is confirmed.</p>
+            <h1>Pay with HitPay</h1>
+            <p class="co-sub">You will be taken to HitPay's secure page to finish the payment. Your account opens as soon as HitPay confirms it.</p>
 
-            <div class="co-tabs" role="tablist" aria-label="Payment method">
-              <button
-                v-for="m in METHODS"
-                :key="m.key"
-                type="button"
-                role="tab"
-                :aria-selected="method === m.key"
-                :class="{ on: method === m.key }"
-                @click="method = m.key"
-              >
-                <component :is="m.icon" :size="16" /> {{ m.label }}
-              </button>
+            <ol class="co-how">
+              <li><span>1</span><div><b>Continue to HitPay</b><small>Opens HitPay's secure payment page.</small></div></li>
+              <li><span>2</span><div><b>Choose how to pay and confirm</b><small>HitPay shows the payment options available.</small></div></li>
+              <li><span>3</span><div><b>Come back here automatically</b><small>Your HRIS account is activated right away.</small></div></li>
+            </ol>
+
+            <div class="co-amount">
+              <div><small>Amount to pay</small><strong>{{ peso(reg.amount) }}</strong></div>
+              <div><small>Reference</small><b>{{ reg.ref }}</b></div>
             </div>
 
-            <!-- QR (QR Ph / GCash) -->
-            <div v-if="method !== 'card'" class="co-qr">
-              <div class="co-qr__frame" :class="{ confirming }">
-                <svg :viewBox="`0 0 ${QR_SIZE} ${QR_SIZE}`" role="img" :aria-label="`Sample QR code for ${reg.ref}`" shape-rendering="crispEdges">
-                  <rect :width="QR_SIZE" :height="QR_SIZE" fill="#fff" />
-                  <rect v-for="(cell, i) in qrCells" :key="i" :x="cell.c" :y="cell.r" width="1" height="1" fill="#0b1b33" />
-                  <g v-for="([r, c], i) in finders" :key="`f${i}`">
-                    <rect :x="c" :y="r" width="7" height="7" fill="#0b1b33" />
-                    <rect :x="c + 1" :y="r + 1" width="5" height="5" fill="#fff" />
-                    <rect :x="c + 2" :y="r + 2" width="3" height="3" fill="#0b1b33" />
-                  </g>
-                </svg>
-                <div v-if="confirming" class="co-qr__overlay"><span class="co-spin" /> Confirming payment…</div>
-              </div>
-              <p class="co-qr__hint">
-                Open {{ method === 'gcash' ? 'GCash' : 'your bank or e-wallet app' }}, choose <b>Scan QR</b>, then scan this code.
-              </p>
-            </div>
-
-            <!-- Card -->
-            <div v-else class="co-cardpay">
-              <CreditCard :size="28" />
-              <p>You will enter your card details on HitPay's secure page. RWorkCentral never sees or saves your card.</p>
-              <button type="button" class="rw-btn rw-btn--primary rw-btn--lg rw-btn--block" :disabled="confirming" @click="simulatePaid">
-                <span v-if="confirming" class="co-spin co-spin--light" /> {{ confirming ? 'Confirming payment…' : `Pay ${peso(reg.amount)} by card` }}
-              </button>
-            </div>
-
-            <div class="co-meta">
-              <div><small>Amount</small><b>{{ peso(reg.amount) }}</b></div>
-              <div><small>Ref #</small><b>{{ reg.ref }}</b></div>
-              <div :class="{ warn: secondsLeft < 120 }"><small>Expires in</small><b><Clock3 :size="14" /> {{ countdown }}</b></div>
-            </div>
-
-            <p class="co-waiting"><span class="co-dot" /> Waiting for payment. This page updates on its own.</p>
+            <button type="button" class="rw-btn rw-btn--primary rw-btn--lg rw-btn--block co-go" :disabled="redirecting || atHitPay" @click="goToHitPay">
+              <span v-if="redirecting" class="co-spin co-spin--light" />
+              <template v-if="redirecting">Opening HitPay…</template>
+              <template v-else>Continue to HitPay <ExternalLink :size="18" /></template>
+            </button>
+            <p class="co-safe"><LockKeyhole :size="13" /> RWorkCentral never sees or saves your card or e-wallet details.</p>
 
             <!-- SAMPLE ONLY: until HitPay is connected -->
-            <div class="co-sample">
-              <span><FlaskConical :size="14" /> Sample only (no real payment)</span>
-              <div>
-                <button type="button" class="rw-btn rw-btn--sm rw-btn--success" :disabled="confirming" @click="simulatePaid">Simulate: paid</button>
-                <button type="button" class="rw-btn rw-btn--sm rw-btn--danger" :disabled="confirming" @click="simulateFailed">Simulate: failed</button>
+            <Transition name="rw-fade">
+              <div v-if="atHitPay" class="co-sample">
+                <span><FlaskConical :size="14" /> Sample only: HitPay is not connected yet. Pick what HitPay sends back:</span>
+                <div>
+                  <button type="button" class="rw-btn rw-btn--sm rw-btn--success" @click="simulateReturn('completed')">Paid</button>
+                  <button type="button" class="rw-btn rw-btn--sm rw-btn--danger" @click="simulateReturn('failed')">Failed / cancelled</button>
+                </div>
               </div>
-            </div>
+            </Transition>
           </div>
 
           <!-- ORDER SUMMARY -->
@@ -203,7 +153,7 @@ const finders = [[0, 0], [0, QR_SIZE - 7], [QR_SIZE - 7, 0]]
               <div><dt>Billing</dt><dd>Every month, same date</dd></div>
             </dl>
             <div class="co-total"><span>Total today</span><strong>{{ peso(reg.amount) }}</strong></div>
-            <p class="co-note"><ShieldCheck :size="15" /> No automatic charges. Each month we send a new payment link.</p>
+            <p class="co-note"><ShieldCheck :size="15" /> No automatic charges. You renew each month from the Billing page in your HRIS.</p>
             <NuxtLink to="/site/signup" class="co-change">Change plan or details</NuxtLink>
           </aside>
         </div>
@@ -241,12 +191,12 @@ const finders = [[0, 0], [0, QR_SIZE - 7], [QR_SIZE - 7, 0]]
             <span class="co-failed__icon"><AlertTriangle :size="36" /></span>
             <h1>{{ status === 'expired' ? 'Payment link expired' : 'Payment failed' }}</h1>
             <p v-if="status === 'expired'">The payment link for <b>{{ reg.ref }}</b> expired before the payment was made. No money was taken.</p>
-            <p v-else>The payment for <b>{{ reg.ref }}</b> did not go through. No money was taken. Please try again or use another payment method.</p>
+            <p v-else>The payment for <b>{{ reg.ref }}</b> did not go through or was cancelled on HitPay. No money was taken. Please try again.</p>
             <div class="co-failed__actions">
               <button type="button" class="rw-btn rw-btn--primary rw-btn--lg" @click="tryAgain"><RotateCcw :size="18" /> Try again</button>
               <NuxtLink to="/site/contact" class="rw-btn rw-btn--secondary rw-btn--lg">Contact support</NuxtLink>
             </div>
-            <small class="co-foot">Your registration is saved. Trying again makes a new payment link.</small>
+            <small class="co-foot">Your registration is saved. Trying again opens a new HitPay payment.</small>
           </div>
         </div>
       </Transition>
@@ -277,32 +227,20 @@ const finders = [[0, 0], [0, QR_SIZE - 7], [QR_SIZE - 7, 0]]
 .co-pay h1 { margin: 0; font-size: 24px; font-weight: 800; }
 .co-sub { margin: 6px 0 18px; color: var(--text-secondary); font-size: 14px; line-height: 1.6; }
 
-.co-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 5px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-card-soft); }
-.co-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; border: 0; border-radius: 8px; background: transparent; color: var(--text-secondary); font-size: 13px; font-weight: 600; cursor: pointer; }
-.co-tabs button.on { background: var(--bg-card); color: var(--primary); box-shadow: var(--shadow); }
+.co-how { display: grid; gap: 12px; margin: 4px 0 20px; padding: 0; list-style: none; }
+.co-how li { display: flex; align-items: flex-start; gap: 12px; }
+.co-how li > span { display: grid; flex-shrink: 0; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); font-size: 13px; font-weight: 800; }
+.co-how b { display: block; font-size: 14px; }
+.co-how small { color: var(--text-muted); font-size: 13px; }
 
-.co-qr { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 22px 0 6px; }
-.co-qr__frame { position: relative; width: 236px; height: 236px; padding: 14px; border: 1px solid var(--border); border-radius: 18px; background: #fff; box-shadow: 0 10px 30px rgba(16, 24, 40, .1); }
-.co-qr__frame svg { display: block; width: 100%; height: 100%; }
-.co-qr__frame::before, .co-qr__frame::after { content: ''; position: absolute; left: 10px; right: 10px; height: 2px; background: linear-gradient(90deg, transparent, #327cff, transparent); animation: co-scan 2.4s ease-in-out infinite; }
-.co-qr__frame::after { animation-delay: 1.2s; opacity: .5; }
-.co-qr__frame.confirming::before, .co-qr__frame.confirming::after { display: none; }
-.co-qr__overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 18px; background: rgba(255, 255, 255, .92); color: #0b1b33; font-size: 14px; font-weight: 700; }
-.co-qr__hint { max-width: 340px; margin: 0; color: var(--text-secondary); font-size: 13px; text-align: center; }
-@keyframes co-scan { 0%, 100% { top: 12px; } 50% { top: calc(100% - 14px); } }
+.co-amount { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+.co-amount div { padding: 14px; border: 1px solid var(--border-soft); border-radius: 12px; background: var(--bg-card-soft); }
+.co-amount small { display: block; color: var(--text-muted); font-size: 12px; }
+.co-amount strong { font-size: 24px; font-weight: 800; }
+.co-amount b { display: block; margin-top: 6px; font-size: 15px; }
 
-.co-cardpay { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 22px 0 6px; padding: 22px; border: 1px dashed var(--border); border-radius: 14px; color: var(--primary); text-align: center; }
-.co-cardpay p { margin: 0; color: var(--text-secondary); font-size: 14px; line-height: 1.6; }
-
-.co-meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 18px; }
-.co-meta div { padding: 12px; border: 1px solid var(--border-soft); border-radius: 12px; background: var(--bg-card-soft); text-align: center; }
-.co-meta small { display: block; color: var(--text-muted); font-size: 12px; }
-.co-meta b { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; color: var(--text-primary); font-size: 15px; }
-.co-meta .warn b { color: var(--red); }
-
-.co-waiting { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 16px 0 0; color: var(--text-secondary); font-size: 13px; }
-.co-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--orange); animation: co-pulse 1.4s ease-in-out infinite; }
-@keyframes co-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, .5); } 50% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); } }
+.co-go { gap: 8px; height: 52px; font-size: 16px; }
+.co-safe { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 10px 0 0; color: var(--text-muted); font-size: 12px; text-align: center; }
 
 .co-sample { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 18px; padding: 10px 12px; border: 1px dashed var(--orange); border-radius: 12px; background: var(--orange-soft); }
 .co-sample > span { display: inline-flex; align-items: center; gap: 6px; color: var(--orange); font-size: 12px; font-weight: 700; }
@@ -344,17 +282,12 @@ const finders = [[0, 0], [0, QR_SIZE - 7], [QR_SIZE - 7, 0]]
 .co-spin--light { border-color: rgba(255, 255, 255, .4); border-top-color: #fff; }
 @keyframes co-rot { to { transform: rotate(360deg); } }
 
-@media (prefers-reduced-motion: reduce) {
-  .co-qr__frame::before, .co-qr__frame::after, .co-dot { animation: none; }
-}
 @media (max-width: 900px) {
   .co-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 520px) {
   .co-card { padding: 20px; }
-  .co-meta { grid-template-columns: 1fr 1fr; }
-  .co-meta div:last-child { grid-column: 1 / -1; }
-  .co-qr__frame { width: 210px; height: 210px; }
+  .co-amount { grid-template-columns: 1fr; }
   .co-failed__actions .rw-btn { flex: 1; }
 }
 </style>

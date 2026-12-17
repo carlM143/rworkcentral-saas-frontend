@@ -78,7 +78,7 @@ const save = () => {
       <!-- HITPAY -->
       <section class="rw-card wide">
         <div class="rw-card__head">
-          <div><h3 class="rw-card__title"><CreditCard :size="17" /> HitPay</h3><p class="rw-card__sub">Payment links for GCash, Maya, QR Ph and cards.</p></div>
+          <div><h3 class="rw-card__title"><CreditCard :size="17" /> HitPay</h3><p class="rw-card__sub">Payments go straight to your HitPay account. The webhook opens accounts automatically.</p></div>
           <span class="rw-badge" :class="form.hitpayMode === 'live' ? 'rw-badge--green' : 'rw-badge--orange'">{{ form.hitpayMode === 'live' ? 'Live' : 'Sandbox (testing)' }}</span>
         </div>
         <div class="rw-card__body fields">

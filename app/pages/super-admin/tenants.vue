@@ -1,14 +1,16 @@
-<!-- Super Admin › Tenants (client companies) -->
+<!-- Super Admin › Tenants (client companies): create accounts after a demo, collect payments (HitPay link or recorded by hand) -->
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
-  Ban, Building2, CalendarPlus, Link2, Mail, Phone, RotateCcw, Search, UserRound, Users, X,
+  Ban, Banknote, Building2, ExternalLink, Link2, Mail, Phone, Plus, RotateCcw, Search, UserRound, X,
 } from 'lucide-vue-next'
 import {
-  INVOICE_STATUS, TENANT_STATUS, addMonth, daysBetween, fmtDate, peso, todayIso, useSaasData,
+  TENANT_STATUS, daysBetween, fmtDate, peso, todayIso, useSaasData,
   type Tenant, type TenantStatus, limitShort, limitText,
 } from '~/composables/saas/useSaasData'
+import SaasCreateTenantModal from '~/components/saas/SaasCreateTenantModal.vue'
+import SaasPaymentModal from '~/components/saas/SaasPaymentModal.vue'
 
 definePageMeta({ layout: 'super-admin' })
 
@@ -44,44 +46,55 @@ const tabs: { key: TenantStatus | 'all', label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'active', label: 'Active' },
   { key: 'pending', label: 'Awaiting payment' },
-  { key: 'due', label: 'Due' },
-  { key: 'grace', label: 'Grace' },
   { key: 'suspended', label: 'No access' },
 ]
 
 const untilText = (t: Tenant) => {
   const d = daysBetween(today, t.paidUntil)
-  if (t.status === 'pending') return 'First bill not paid yet'
-  if (d < 0) return `${Math.abs(d)} day(s) overdue`
+  if (t.status === 'pending') return 'Not paid yet'
+  if (d < 0) return `Ended ${Math.abs(d)} day(s) ago`
   return `${d} day(s) left`
 }
 
 // ---------- drawer ----------
 const selected = ref<Tenant | null>(null)
-const selectedInvoices = computed(() =>
-  selected.value ? state.invoices.filter(i => i.tenantId === selected.value!.id).sort((a, b) => b.issuedAt.localeCompare(a.issuedAt)) : [],
-)
 const usage = computed(() => {
   if (!selected.value) return { pct: 0, max: 0 }
   const max = planById(selected.value.planId)?.maxEmployees ?? 0
   return { max, pct: max ? Math.min(100, Math.round((selected.value.employees / max) * 100)) : 0 }
 })
 
-const extend = (t: Tenant) => {
-  const base = t.paidUntil > today ? t.paidUntil : today
-  t.paidUntil = addMonth(base)
-  t.status = 'active'
-  toast.success?.('Subscription extended', `${t.name} is paid until ${fmtDate(t.paidUntil)}.`)
-}
-const suspend = (t: Tenant) => {
+const HITPAY_DASHBOARD = 'https://dashboard.hit-pay.com' // receipts and payouts live here
+
+const turnOff = (t: Tenant) => {
   t.status = 'suspended'
-  toast.warning?.('Access paused', `${t.name} can no longer sign in until paid.`)
+  toast.warning?.('Access turned off', `${t.name} can no longer sign in.`)
 }
-const restore = (t: Tenant) => {
-  t.status = t.paidUntil >= today ? 'active' : 'grace'
-  toast.success?.('Access restored', `${t.name} can sign in again.`)
+const turnOn = (t: Tenant) => {
+  t.status = t.paidUntil >= today ? 'active' : 'pending'
+  toast.success?.('Access turned on', t.status === 'active' ? `${t.name} can sign in again.` : `${t.name} will open after their next HitPay payment.`)
 }
-const sendLink = (t: Tenant) => toast.info?.('Payment link sent', `A HitPay payment link was emailed to ${t.email}. (sample)`)
+// ---------- create tenant / payment ----------
+const creating = ref(false)
+const paying = ref<Tenant | null>(null)
+const onCreated = (t: Tenant) => {
+  creating.value = false
+  status.value = 'all'
+  search.value = ''
+  selected.value = t
+  toast.success?.('Tenant created', `${t.name} (${t.code}). Collect the first payment to open the account.`)
+}
+const onPaid = (t: Tenant) => {
+  paying.value = null
+  selected.value = t
+}
+
+// open a tenant from a link: /super-admin/tenants?open=13
+onMounted(() => {
+  const id = Number(route.query.open)
+  if (id) selected.value = state.tenants.find(t => t.id === id) ?? null
+})
+
 const changePlan = (t: Tenant, planId: string) => {
   t.planId = planId
   toast.success?.('Plan changed', `${t.name} is now on ${planById(planId)?.name}. New price applies on the next bill.`)
@@ -93,7 +106,11 @@ const changePlan = (t: Tenant, planId: string) => {
     <div class="rw-page-head">
       <div>
         <h2>Tenants</h2>
-        <p>Client companies using RWorkCentral, their plan and payment status.</p>
+        <p>Client companies, their plan and subscription. Create the account after the demo, then collect the payment.</p>
+      </div>
+      <div class="head-btns">
+        <a :href="HITPAY_DASHBOARD" target="_blank" rel="noopener" class="rw-btn rw-btn--secondary"><ExternalLink :size="17" /> HitPay dashboard</a>
+        <button type="button" class="rw-btn rw-btn--primary" @click="creating = true"><Plus :size="18" /> Add tenant</button>
       </div>
     </div>
 
@@ -123,7 +140,7 @@ const changePlan = (t: Tenant, planId: string) => {
       <div class="rw-table-wrap">
         <table class="rw-table">
           <thead>
-            <tr><th>Company</th><th>Plan</th><th>Employees</th><th>Status</th><th>Paid until</th><th>Contact</th></tr>
+            <tr><th>Company</th><th>Plan</th><th>Employees</th><th>Status</th><th>Active until</th><th>Contact</th></tr>
           </thead>
           <tbody>
             <tr v-for="t in rows" :key="t.id" class="clickable" tabindex="0" @click="selected = t" @keydown.enter="selected = t">
@@ -136,7 +153,7 @@ const changePlan = (t: Tenant, planId: string) => {
               <td data-label="Plan"><b>{{ planById(t.planId)?.name }}</b><span class="rw-cell-sub">{{ peso(planById(t.planId)?.price ?? 0) }}/mo</span></td>
               <td data-label="Employees">{{ t.employees }} / {{ limitShort(planById(t.planId)?.maxEmployees ?? 0) }}</td>
               <td data-label="Status"><span class="rw-badge" :class="`rw-badge--${TENANT_STATUS[t.status].tone}`">{{ TENANT_STATUS[t.status].label }}</span></td>
-              <td data-label="Paid until">{{ fmtDate(t.paidUntil) }}<span class="rw-cell-sub">{{ untilText(t) }}</span></td>
+              <td data-label="Active until">{{ fmtDate(t.paidUntil) }}<span class="rw-cell-sub">{{ untilText(t) }}</span></td>
               <td data-label="Contact">{{ t.contact }}<span class="rw-cell-sub">{{ t.email }}</span></td>
             </tr>
           </tbody>
@@ -171,7 +188,7 @@ const changePlan = (t: Tenant, planId: string) => {
             <div class="rw-modal__body">
               <div class="status-box" :class="TENANT_STATUS[selected.status].tone">
                 <span class="rw-badge" :class="`rw-badge--${TENANT_STATUS[selected.status].tone}`">{{ TENANT_STATUS[selected.status].label }}</span>
-                <p>{{ TENANT_STATUS[selected.status].hint }} · {{ selected.status === 'pending' ? 'First bill due' : 'Paid until' }} <b>{{ fmtDate(selected.paidUntil) }}</b></p>
+                <p>{{ TENANT_STATUS[selected.status].hint }}<template v-if="selected.status !== 'pending'"> · Active until <b>{{ fmtDate(selected.paidUntil) }}</b></template></p>
               </div>
 
               <div>
@@ -197,28 +214,32 @@ const changePlan = (t: Tenant, planId: string) => {
               </div>
 
               <div>
-                <p class="sec-title">Invoices</p>
-                <ul class="inv">
-                  <li v-for="i in selectedInvoices" :key="i.id">
-                    <div><b>{{ i.number }}</b><small>Due {{ fmtDate(i.dueAt) }}</small></div>
-                    <span>{{ peso(i.amount) }}</span>
-                    <span class="rw-badge" :class="`rw-badge--${INVOICE_STATUS[i.status].tone}`">{{ INVOICE_STATUS[i.status].label }}</span>
+                <p class="sec-title">Payments</p>
+                <button type="button" class="rw-btn rw-btn--block pay-btn" :class="selected.status === 'pending' ? 'rw-btn--primary' : 'rw-btn--secondary'" @click="paying = selected">
+                  <Banknote :size="17" /> {{ selected.status === 'pending' ? 'Collect first payment' : 'Renew / record payment' }}
+                </button>
+                <ul class="pays">
+                  <li v-for="py in selected.payments ?? []" :key="py.id">
+                    <span class="pays__icon" :class="py.via"><Link2 v-if="py.via === 'hitpay'" :size="15" /><Banknote v-else :size="15" /></span>
+                    <div><b>{{ py.method }} · {{ peso(py.amount) }}</b><small>{{ fmtDate(py.paidAt) }} · Ref {{ py.reference }} · until {{ fmtDate(py.coversUntil) }}</small></div>
                   </li>
-                  <li v-if="!selectedInvoices.length" class="muted">No invoices yet.</li>
+                  <li v-if="!(selected.payments ?? []).length" class="muted">No payment yet.</li>
                 </ul>
               </div>
             </div>
 
             <div class="rw-modal__foot drawer-actions">
-              <button type="button" class="rw-btn rw-btn--secondary rw-btn--sm" @click="sendLink(selected!)"><Link2 :size="16" /> Send payment link</button>
-              <button type="button" class="rw-btn rw-btn--success rw-btn--sm" @click="extend(selected!)"><CalendarPlus :size="16" /> Extend 1 month</button>
-              <button v-if="selected.status !== 'suspended'" type="button" class="rw-btn rw-btn--danger rw-btn--sm" @click="suspend(selected!)"><Ban :size="16" /> Pause access</button>
-              <button v-else type="button" class="rw-btn rw-btn--primary rw-btn--sm" @click="restore(selected!)"><RotateCcw :size="16" /> Restore access</button>
+              <a :href="`mailto:${selected.email}`" class="rw-btn rw-btn--secondary rw-btn--sm"><Mail :size="16" /> Email admin</a>
+              <button v-if="selected.status !== 'suspended'" type="button" class="rw-btn rw-btn--danger rw-btn--sm" @click="turnOff(selected!)"><Ban :size="16" /> Turn off access</button>
+              <button v-else type="button" class="rw-btn rw-btn--primary rw-btn--sm" @click="turnOn(selected!)"><RotateCcw :size="16" /> Turn on access</button>
             </div>
           </aside>
         </div>
       </Transition>
     </Teleport>
+
+    <SaasCreateTenantModal :open="creating" @close="creating = false" @created="onCreated" />
+    <SaasPaymentModal :tenant="paying" @close="paying = null" @paid="onPaid" />
   </div>
 </template>
 
@@ -243,11 +264,17 @@ const changePlan = (t: Tenant, planId: string) => {
 .usage { margin-bottom: 8px; color: var(--text-secondary); font-size: 14px; }
 .usage b { color: var(--text-primary); font-size: 18px; }
 .rw-dl dt { display: flex; align-items: center; gap: 5px; }
-.inv { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.inv li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border-soft); border-radius: 10px; font-size: 14px; }
-.inv b { display: block; font-size: 13px; }
-.inv small { color: var(--text-muted); font-size: 12px; }
-.inv .muted { display: block; color: var(--text-muted); }
+a.rw-btn { text-decoration: none; }
+.head-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.pay-btn { gap: 8px; margin-bottom: 10px; }
+.pays { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pays li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border-soft); border-radius: 10px; }
+.pays b { display: block; font-size: 13px; }
+.pays small { color: var(--text-muted); font-size: 12px; }
+.pays .muted { color: var(--text-muted); font-size: 13px; }
+.pays__icon { display: grid; flex-shrink: 0; place-items: center; width: 30px; height: 30px; border-radius: 8px; }
+.pays__icon.hitpay { background: rgba(124, 58, 237, .12); color: #7c3aed; }
+.pays__icon.external { background: var(--green-soft); color: var(--green); }
 .drawer-actions { justify-content: stretch; }
 .drawer-actions .rw-btn { flex: 1 1 calc(50% - 10px); }
 </style>
