@@ -208,7 +208,7 @@ const toggleTheme = (event?: MouseEvent) =>
 const signOut = async () => {
   closeMore()
   auth.clearSession()
-  await navigateTo('/')
+  await navigateTo('/employee/login')
 }
 
 let mobileQuery: MediaQueryList | undefined

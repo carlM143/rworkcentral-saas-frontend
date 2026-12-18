@@ -27,7 +27,8 @@ export default defineNuxtPlugin((nuxtApp) => {
     })
   }
 
-  const loginPaths = ['/', '/auth/login', '/employee/login']
+  // Sign-in pages and the public website: no sign-out redirect here.
+  const loginPaths = ['/', '/pricing', '/contact', '/signup', '/checkout', '/auth/login', '/employee/login']
   const onLoginPage = () => loginPaths.includes(window.location.pathname)
 
   /** Remove the saved sign-in (token and user) from both storages. */

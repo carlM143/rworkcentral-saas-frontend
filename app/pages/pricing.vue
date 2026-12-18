@@ -37,7 +37,7 @@ const open = ref<number | null>(0)
 
     <p class="rw-container p-note">
       Prices in Philippine peso, per company per month. Need a custom setup?
-      <NuxtLink to="/site/contact">Contact us</NuxtLink>.
+      <NuxtLink to="/contact">Contact us</NuxtLink>.
     </p>
 
     <!-- COMPARE -->

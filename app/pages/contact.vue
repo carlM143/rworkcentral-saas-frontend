@@ -106,7 +106,7 @@ const channels = computed(() => [
                 within one business day{{ form.topic === 'demo' ? ' to set your demo schedule' : '' }}.
               </p>
               <div class="sent__actions">
-                <NuxtLink to="/site/signup" class="rw-btn rw-btn--primary rw-btn--lg">Get started <ArrowRight :size="18" /></NuxtLink>
+                <NuxtLink to="/signup" class="rw-btn rw-btn--primary rw-btn--lg">Get started <ArrowRight :size="18" /></NuxtLink>
                 <button type="button" class="rw-btn rw-btn--secondary rw-btn--lg" @click="reset">Send another</button>
               </div>
               <small>Sample screen: messages are sent once the backend is connected.</small>
@@ -219,7 +219,7 @@ const channels = computed(() => [
           <div class="demo-box">
             <h3>Ready to get started?</h3>
             <p>Sign up in minutes and pay monthly with GCash, Maya, QR Ph or card. No long-term contract.</p>
-            <NuxtLink to="/site/signup" class="rw-btn rw-btn--lg demo-box__btn">Get started <ArrowRight :size="18" /></NuxtLink>
+            <NuxtLink to="/signup" class="rw-btn rw-btn--lg demo-box__btn">Get started <ArrowRight :size="18" /></NuxtLink>
           </div>
         </aside>
       </div>

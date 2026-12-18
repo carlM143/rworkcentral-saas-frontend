@@ -78,7 +78,7 @@ watch(() => route.path, () => {
         </NuxtLink>
 
         <p class="sa-menu__title">Shortcuts</p>
-        <NuxtLink to="/site" class="sa-link" target="_blank">
+        <NuxtLink to="/" class="sa-link" target="_blank">
           <ExternalLink :size="19" :stroke-width="1.9" />
           <span>Open website</span>
         </NuxtLink>
@@ -118,7 +118,7 @@ watch(() => route.path, () => {
             <Transition name="rw-fade">
               <div v-if="userMenu" class="sa-user__menu" @click="userMenu = false">
                 <NuxtLink to="/super-admin/settings" class="sa-user__item"><Settings :size="16" /> Settings</NuxtLink>
-                <NuxtLink to="/site" class="sa-user__item"><ExternalLink :size="16" /> View website</NuxtLink>
+                <NuxtLink to="/" class="sa-user__item"><ExternalLink :size="16" /> View website</NuxtLink>
                 <button type="button" class="sa-user__item danger" @click="signOut"><LogOut :size="16" /> Sign out</button>
               </div>
             </Transition>

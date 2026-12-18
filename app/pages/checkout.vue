@@ -71,7 +71,7 @@ const simulateFailed = () => flow.markFailed('failed')
 
 const tryAgain = async () => {
   const refNo = flow.retry()
-  if (refNo) await router.replace({ path: '/site/checkout', query: { ref: refNo } })
+  if (refNo) await router.replace({ path: '/checkout', query: { ref: refNo } })
 }
 
 const goToLogin = async () => {
@@ -114,7 +114,7 @@ const finders = [[0, 0], [0, QR_SIZE - 7], [QR_SIZE - 7, 0]]
         <span class="co-empty__icon"><AlertTriangle :size="28" /></span>
         <h2>No registration found</h2>
         <p>Choose a plan and fill up the registration first. Then you can pay here.</p>
-        <NuxtLink to="/site/pricing" class="rw-btn rw-btn--primary rw-btn--lg">Choose a plan <ArrowRight :size="18" /></NuxtLink>
+        <NuxtLink to="/pricing" class="rw-btn rw-btn--primary rw-btn--lg">Choose a plan <ArrowRight :size="18" /></NuxtLink>
       </div>
 
       <Transition v-else name="rw-fade" mode="out-in">
@@ -204,7 +204,7 @@ const finders = [[0, 0], [0, QR_SIZE - 7], [QR_SIZE - 7, 0]]
             </dl>
             <div class="co-total"><span>Total today</span><strong>{{ peso(reg.amount) }}</strong></div>
             <p class="co-note"><ShieldCheck :size="15" /> No automatic charges. Each month we send a new payment link.</p>
-            <NuxtLink to="/site/signup" class="co-change">Change plan or details</NuxtLink>
+            <NuxtLink to="/signup" class="co-change">Change plan or details</NuxtLink>
           </aside>
         </div>
 
@@ -244,7 +244,7 @@ const finders = [[0, 0], [0, QR_SIZE - 7], [QR_SIZE - 7, 0]]
             <p v-else>The payment for <b>{{ reg.ref }}</b> did not go through. No money was taken. Please try again or use another payment method.</p>
             <div class="co-failed__actions">
               <button type="button" class="rw-btn rw-btn--primary rw-btn--lg" @click="tryAgain"><RotateCcw :size="18" /> Try again</button>
-              <NuxtLink to="/site/contact" class="rw-btn rw-btn--secondary rw-btn--lg">Contact support</NuxtLink>
+              <NuxtLink to="/contact" class="rw-btn rw-btn--secondary rw-btn--lg">Contact support</NuxtLink>
             </div>
             <small class="co-foot">Your registration is saved. Trying again makes a new payment link.</small>
           </div>

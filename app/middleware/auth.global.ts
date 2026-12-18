@@ -3,20 +3,27 @@ import { useTenantBilling } from '~/composables/saas/useTenantBilling'
 import { useSuperAdminAuth } from '~/composables/saas/useSuperAdminAuth'
 
 // SaaS pages that do not use the HRIS sign-in:
-//   /site         public website (Landing, Pricing, Sign up) – open to everyone
+//   public website (Landing, Pricing, Contact, Sign up, Checkout) – open to everyone
 //   /super-admin  platform owner portal, with its own Super Admin sign-in
 //                 (sample account for now; Laravel guard comes with the backend)
-const SAAS_PREFIXES = ['/site', '/super-admin']
+const WEBSITE_PAGES = ['/', '/pricing', '/contact', '/signup', '/checkout']
+const SAAS_PREFIXES = ['/super-admin']
 
 // Super Admin pages that open without signing in
 const SUPER_ADMIN_PUBLIC = ['/super-admin/login', '/super-admin/forgot-password']
 
 const isSaasPath = (path: string) =>
-  SAAS_PREFIXES.some(prefix => path === prefix || path.startsWith(`${prefix}/`))
+  WEBSITE_PAGES.includes(path)
+  || SAAS_PREFIXES.some(prefix => path === prefix || path.startsWith(`${prefix}/`))
 
 export default defineNuxtRouteMiddleware((to) => {
   if (!import.meta.client) {
     return
+  }
+
+  // Old website links (/site, /site/pricing, ...) now live at the root.
+  if (to.path === '/site' || to.path.startsWith('/site/')) {
+    return navigateTo({ path: to.path.slice(5) || '/', query: to.query, hash: to.hash }, { replace: true })
   }
 
   // Website and Super Admin are outside the HRIS sign-in and roles.
@@ -39,7 +46,6 @@ export default defineNuxtRouteMiddleware((to) => {
   auth.hydrate()
 
   const publicRoutes = [
-    '/',
     '/auth/login',
     '/employee/login',
   ]
@@ -48,7 +54,7 @@ export default defineNuxtRouteMiddleware((to) => {
 
   if (!auth.isAuthenticated.value && !isPublicRoute) {
     const isAdminPath = to.path.startsWith('/admin')
-    return navigateTo(isAdminPath ? '/auth/login' : '/')
+    return navigateTo(isAdminPath ? '/auth/login' : '/employee/login')
   }
 
   if (

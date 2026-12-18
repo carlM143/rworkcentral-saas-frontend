@@ -11,11 +11,11 @@ const scrolled = ref(false)
 const showTop = ref(false)
 
 const links = [
-  { label: 'Features', to: '/site#features' },
-  { label: 'How it works', to: '/site#how' },
-  { label: 'Pricing', to: '/site/pricing' },
-  { label: 'FAQ', to: '/site/pricing#faq' },
-  { label: 'Contact', to: '/site/contact' },
+  { label: 'Features', to: '/#features' },
+  { label: 'How it works', to: '/#how' },
+  { label: 'Pricing', to: '/pricing' },
+  { label: 'FAQ', to: '/pricing#faq' },
+  { label: 'Contact', to: '/contact' },
 ]
 
 const onScroll = () => {
@@ -73,7 +73,7 @@ const year = new Date().getFullYear()
     <!-- HEADER -->
     <header class="site-header" :class="{ 'is-scrolled': scrolled }">
       <div class="rw-container site-header__inner">
-        <NuxtLink to="/site" class="site-logo" aria-label="RWorkCentral home">
+        <NuxtLink to="/" class="site-logo" aria-label="RWorkCentral home">
           <img src="/logo-white.png" alt="RWorkCentral">
         </NuxtLink>
 
@@ -84,7 +84,7 @@ const year = new Date().getFullYear()
         <div class="site-actions">
           <SaasThemeToggle light />
           <NuxtLink to="/auth/login" class="site-login">Log in</NuxtLink>
-          <NuxtLink to="/site/signup" class="rw-btn rw-btn--primary rw-btn--sm site-cta">Get started</NuxtLink>
+          <NuxtLink to="/signup" class="rw-btn rw-btn--primary rw-btn--sm site-cta">Get started</NuxtLink>
           <button type="button" class="rw-icon-btn site-burger" aria-label="Open menu" @click="menuOpen = true">
             <Menu :size="22" />
           </button>
@@ -103,7 +103,7 @@ const year = new Date().getFullYear()
           <NuxtLink v-for="l in links" :key="l.label" :to="l.to" class="site-mobile__link">{{ l.label }}</NuxtLink>
           <div class="site-mobile__cta">
             <NuxtLink to="/auth/login" class="rw-btn rw-btn--secondary rw-btn--block">Log in</NuxtLink>
-            <NuxtLink to="/site/signup" class="rw-btn rw-btn--primary rw-btn--block">Get started</NuxtLink>
+            <NuxtLink to="/signup" class="rw-btn rw-btn--primary rw-btn--block">Get started</NuxtLink>
           </div>
         </div>
       </div>
@@ -136,14 +136,14 @@ const year = new Date().getFullYear()
         </div>
         <div>
           <h4>Product</h4>
-          <NuxtLink to="/site#features">Features</NuxtLink>
-          <NuxtLink to="/site/pricing">Pricing</NuxtLink>
-          <NuxtLink to="/site/signup">Sign up</NuxtLink>
+          <NuxtLink to="/#features">Features</NuxtLink>
+          <NuxtLink to="/pricing">Pricing</NuxtLink>
+          <NuxtLink to="/signup">Sign up</NuxtLink>
         </div>
         <div>
           <h4>Company</h4>
-          <NuxtLink to="/site/contact">Contact us</NuxtLink>
-          <NuxtLink to="/site/pricing#faq">FAQ</NuxtLink>
+          <NuxtLink to="/contact">Contact us</NuxtLink>
+          <NuxtLink to="/pricing#faq">FAQ</NuxtLink>
           <NuxtLink to="/auth/login">Log in</NuxtLink>
         </div>
         <div>

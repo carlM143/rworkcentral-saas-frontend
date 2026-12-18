@@ -68,7 +68,7 @@ const submit = async () => {
     planId: form.plan,
   })
   submitting.value = false
-  await router.push({ path: '/site/checkout', query: { ref } })
+  await router.push({ path: '/checkout', query: { ref } })
 }
 
 const perks = [
