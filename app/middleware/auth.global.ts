@@ -1,44 +1,11 @@
 import { accessForPath, firstAllowedPath } from '~/utils/adminAccess'
 import { useTenantBilling } from '~/composables/saas/useTenantBilling'
-import { useSuperAdminAuth } from '~/composables/saas/useSuperAdminAuth'
 
-// SaaS pages that do not use the HRIS sign-in:
-//   public website (Landing, Pricing, Contact, Request demo, Sign up, Checkout) – open to everyone
-//   /super-admin  platform owner portal, with its own Super Admin sign-in
-//                 (sample account for now; Laravel guard comes with the backend)
-const WEBSITE_PAGES = ['/', '/pricing', '/contact', '/request-demo', '/signup', '/checkout']
-const SAAS_PREFIXES = ['/super-admin']
-
-// Super Admin pages that open without signing in
-const SUPER_ADMIN_PUBLIC = ['/super-admin/login', '/super-admin/forgot-password']
-
-const isSaasPath = (path: string) =>
-  WEBSITE_PAGES.includes(path)
-  || SAAS_PREFIXES.some(prefix => path === prefix || path.startsWith(`${prefix}/`))
+// The public website and the Super Admin portal are a separate app:
+// rworkcentral-super-admin. "/" here is the employee portal sign-in.
 
 export default defineNuxtRouteMiddleware((to) => {
   if (!import.meta.client) {
-    return
-  }
-
-  // Old website links (/site, /site/pricing, ...) now live at the root.
-  if (to.path === '/site' || to.path.startsWith('/site/')) {
-    return navigateTo({ path: to.path.slice(5) || '/', query: to.query, hash: to.hash }, { replace: true })
-  }
-
-  // Website and Super Admin are outside the HRIS sign-in and roles.
-  if (isSaasPath(to.path)) {
-    if (to.path.startsWith('/super-admin')) {
-      const superAdmin = useSuperAdminAuth()
-      const isPublic = SUPER_ADMIN_PUBLIC.includes(to.path)
-
-      if (!superAdmin.isLoggedIn.value && !isPublic) {
-        return navigateTo({ path: '/super-admin/login', query: { redirect: to.fullPath } })
-      }
-      if (superAdmin.isLoggedIn.value && to.path === '/super-admin/login') {
-        return navigateTo('/super-admin')
-      }
-    }
     return
   }
 
@@ -46,6 +13,7 @@ export default defineNuxtRouteMiddleware((to) => {
   auth.hydrate()
 
   const publicRoutes = [
+    '/',
     '/auth/login',
     '/employee/login',
   ]
@@ -54,7 +22,7 @@ export default defineNuxtRouteMiddleware((to) => {
 
   if (!auth.isAuthenticated.value && !isPublicRoute) {
     const isAdminPath = to.path.startsWith('/admin')
-    return navigateTo(isAdminPath ? '/auth/login' : '/employee/login')
+    return navigateTo(isAdminPath ? '/auth/login' : '/')
   }
 
   if (

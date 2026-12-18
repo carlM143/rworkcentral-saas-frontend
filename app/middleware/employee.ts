@@ -11,11 +11,11 @@ export default defineNuxtRouteMiddleware((to) => {
   auth.hydrate()
 
   if (!auth.isAuthenticated.value) {
-    return navigateTo('/employee/login')
+    return navigateTo('/')
   }
 
   if (auth.portal.value !== 'employee') {
-    return navigateTo(auth.homePath.value ?? '/employee/login')
+    return navigateTo(auth.homePath.value ?? '/')
   }
 
   const feature = employeeFeatureForPath(to.path)
