@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import {
-  Building2,
+  ArrowRight,
+  BarChart3,
+  CheckCircle2,
+  Clock3,
   Eye,
   EyeOff,
   LockKeyhole,
   Mail,
   ShieldCheck,
+  Users,
+  WalletCards,
 } from 'lucide-vue-next'
 
 definePageMeta({
@@ -34,9 +39,21 @@ const rememberMe = ref(false)
 const showPassword = ref(false)
 const isSubmitting = ref(false)
 const errorMessage = ref('')
+const helpMessage = ref('')
+
+// Left panel
+const features = [
+  { icon: Clock3, title: 'Timekeeping & attendance', text: 'Biometric logs, QR time-in, corrections and schedules.' },
+  { icon: WalletCards, title: 'Payroll & contributions', text: 'Payroll runs with SSS, PhilHealth, Pag-IBIG and BIR.' },
+  { icon: CheckCircle2, title: 'Approvals in one place', text: 'Leave, overtime, OB, WFH and trip tickets.' },
+]
+const bars = [62, 78, 70, 88, 82, 48, 36] // sample attendance this week (Mon–Sun)
+const year = new Date().getFullYear()
 
 const handleLogin = async () => {
+  if (isSubmitting.value) return
   errorMessage.value = ''
+  helpMessage.value = ''
 
   if (!email.value.trim()) {
     errorMessage.value =
@@ -112,122 +129,100 @@ const handleLogin = async () => {
 </script>
 
 <template>
-  <div class="login-page">
+  <div class="admin-login">
     <!-- =====================================================
          BRAND PANEL
     ====================================================== -->
-    <section class="brand-panel">
-      <div class="brand-overlay" />
+    <aside class="brand-panel" aria-label="About the admin portal">
+      <!-- background: grid lines, moving lights, rings -->
+      <div class="brand-bg" aria-hidden="true">
+        <div class="brand-grid" />
+        <span class="brand-orb orb-a" />
+        <span class="brand-orb orb-b" />
+        <span class="brand-ring ring-a" />
+        <span class="brand-ring ring-b" />
+      </div>
 
-      <div class="brand-content">
-        <!-- LOGO + PORTAL LABEL (same layout as the employee login) -->
-        <div class="brand">
-          <img
-            src="/logo-white.png"
-            alt="RWorkCentral"
-            class="login-brand-image"
-            width="170"
-            height="48"
-          >
+      <!-- LOGO + PORTAL LABEL -->
+      <div class="brand-top">
+        <img src="/logo-white.png" alt="RWorkCentral" class="brand-logo" width="170" height="48">
+        <span class="portal-pill"><span class="portal-dot" aria-hidden="true" />Administrator Portal — Admin</span>
+      </div>
 
-          <span class="portal-pill">
-            <span class="portal-dot" aria-hidden="true" />
-            Administrator Portal — Admin
-          </span>
-        </div>
-
-        <!-- CONTENT -->
+      <!-- MESSAGE + PREVIEW -->
+      <div class="brand-body">
         <div class="brand-message">
-          <span class="eyebrow">
-            Human Resource Information System
-          </span>
-
-          <h2>
-            Manage your workforce
-            <br>
-            from one central place.
-          </h2>
-
-          <p>
-            Access employee information,
-            timekeeping, payroll, client
-            assignments, billing and workforce
-            operations securely.
+          <p class="eyebrow">HUMAN RESOURCE INFORMATION SYSTEM</p>
+          <h2>Manage your workforce<br><span>from one central place.</span></h2>
+          <p class="brand-description">
+            Employees, timekeeping, payroll, approvals and reports for every company and department, in one secure workspace.
           </p>
         </div>
 
-        <!-- FEATURES -->
-        <div class="feature-list">
-          <div class="feature-item">
-            <div class="feature-icon">
-              <ShieldCheck :size="18" />
+        <!-- Product preview (decorative) -->
+        <div class="preview" aria-hidden="true">
+          <div class="preview-card">
+            <div class="preview-bar"><i /><i /><i /><span>rworkcentral / admin</span></div>
+            <div class="preview-kpis">
+              <div><small><Users :size="12" /> Employees</small><b>128</b><em class="up">+6 this month</em></div>
+              <div><small><Clock3 :size="12" /> Present today</small><b>117</b><em>91% attendance</em></div>
+              <div><small><WalletCards :size="12" /> Next payroll</small><b>Dec 15</b><em>Cutoff 2</em></div>
             </div>
-
-            <div>
-              <strong>Secure Administration</strong>
-              <span>Centralized access for authorized HR administrators.</span>
+            <div class="preview-chart">
+              <small><BarChart3 :size="12" /> Attendance this week</small>
+              <div class="bars">
+                <span v-for="(h, i) in bars" :key="i" :style="{ height: `${h}%`, animationDelay: `${i * 80}ms` }" />
+              </div>
             </div>
           </div>
+          <div class="float-chip chip-a"><CheckCircle2 :size="14" /> Leave approved</div>
+          <div class="float-chip chip-b"><ShieldCheck :size="14" /> Payslips sent</div>
+        </div>
 
-          <div class="feature-item">
-            <div class="feature-icon">
-              <Building2 :size="18" />
-            </div>
-
+        <!-- FEATURES -->
+        <div class="brand-features">
+          <div v-for="feature in features" :key="feature.title" class="brand-feature">
+            <span class="feature-icon"><component :is="feature.icon" :size="19" /></span>
             <div>
-              <strong>Workforce Management</strong>
-              <span>Manage employees, clients and company operations.</span>
+              <h3>{{ feature.title }}</h3>
+              <p>{{ feature.text }}</p>
             </div>
           </div>
         </div>
       </div>
 
-      <div class="brand-footer">
-        © 2026 RWorkCentral Inc.
-      </div>
-    </section>
+      <p class="brand-footer">© {{ year }} RWorkCentral Inc. · Secure administration</p>
+    </aside>
 
     <!-- =====================================================
          LOGIN PANEL
     ====================================================== -->
-    <section class="login-panel">
-      <div class="login-wrapper">
-        <!-- HEADER -->
-        <div class="login-header">
-          <h2>Welcome back</h2>
+    <main class="login-main">
+      <section class="login-card" aria-labelledby="admin-login-title">
+        <div class="welcome-icon" aria-hidden="true"><ShieldCheck :size="25" /></div>
 
-          <p>
-            Sign in to continue to your
-            RWorkCentral account.
-          </p>
-        </div>
+        <header>
+          <p class="card-eyebrow">ADMINISTRATOR SIGN IN</p>
+          <h1 id="admin-login-title">Welcome back</h1>
+          <p class="login-description">Sign in to continue to your RWorkCentral account.</p>
+        </header>
 
-        <!-- ERROR -->
-        <div
-          v-if="errorMessage"
-          class="error-message"
-          role="alert"
-        >
-          {{ errorMessage }}
-        </div>
+        <p v-if="errorMessage" class="login-feedback error" role="alert">{{ errorMessage }}</p>
 
-        <!-- FORM -->
-        <form
-          class="login-form"
-          @submit.prevent="handleLogin"
-        >
+        <form class="login-form" :aria-busy="isSubmitting" @submit.prevent="handleLogin">
           <!-- EMAIL -->
           <div class="field-group">
-            <label for="admin-email">Email Address</label>
-
-            <div class="input-control">
-              <Mail :size="17" class="field-icon" />
-
+            <label for="admin-email">Email address</label>
+            <div class="input-wrap">
+              <Mail :size="19" class="field-icon" aria-hidden="true" />
               <input
                 id="admin-email"
                 v-model="email"
                 type="email"
                 autocomplete="email"
+                inputmode="email"
+                autocapitalize="none"
+                spellcheck="false"
                 placeholder="admin@rworkcentral.com"
               >
             </div>
@@ -235,17 +230,18 @@ const handleLogin = async () => {
 
           <!-- PASSWORD -->
           <div class="field-group">
-            <div class="label-row">
+            <div class="password-label">
               <label for="admin-password">Password</label>
-
-              <button type="button" class="forgot-button">
+              <button
+                type="button"
+                class="help-button"
+                @click="helpMessage = 'Please contact your system administrator to reset your password.'"
+              >
                 Forgot password?
               </button>
             </div>
-
-            <div class="input-control">
-              <LockKeyhole :size="17" class="field-icon" />
-
+            <div class="input-wrap">
+              <LockKeyhole :size="19" class="field-icon" aria-hidden="true" />
               <input
                 id="admin-password"
                 v-model="password"
@@ -253,575 +249,258 @@ const handleLogin = async () => {
                 autocomplete="current-password"
                 placeholder="Enter your password"
               >
-
               <button
                 type="button"
-                class="password-toggle"
+                class="password-eye"
                 :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                :aria-pressed="showPassword"
                 @click="showPassword = !showPassword"
               >
-                <EyeOff v-if="showPassword" :size="17" />
-                <Eye v-else :size="17" />
+                <EyeOff v-if="showPassword" :size="19" />
+                <Eye v-else :size="19" />
               </button>
             </div>
           </div>
 
           <!-- REMEMBER -->
-          <label class="remember-row">
-            <input v-model="rememberMe" type="checkbox">
-            <span>Remember me on this device</span>
-          </label>
+          <div class="options-row">
+            <label class="remember-label">
+              <input v-model="rememberMe" type="checkbox">
+              <span>Remember me on this device</span>
+            </label>
+          </div>
+
+          <p v-if="helpMessage" class="login-feedback" role="status">{{ helpMessage }}</p>
 
           <!-- BUTTON -->
-          <button
-            type="submit"
-            class="login-button"
-            :disabled="isSubmitting"
-          >
-            <span v-if="isSubmitting" class="spinner" />
-            {{ isSubmitting ? 'Signing in...' : 'Sign In' }}
+          <button type="submit" class="sign-in-button" :disabled="isSubmitting">
+            <span>{{ isSubmitting ? 'Signing in…' : 'Sign In' }}</span>
+            <ArrowRight v-if="!isSubmitting" :size="19" aria-hidden="true" />
+            <span v-else class="loading-ring" aria-hidden="true" />
           </button>
         </form>
 
         <!-- SECURITY -->
-        <div class="security-note">
-          <ShieldCheck :size="15" />
-          <span>
-            This portal is intended for authorized
-            RWorkCentral users only.
-          </span>
+        <div class="login-note">
+          <span class="note-icon" aria-hidden="true"><LockKeyhole :size="14" /></span>
+          <p>This portal is intended for authorized<br>RWorkCentral users only.</p>
         </div>
-      </div>
-    </section>
+      </section>
+
+      <footer class="login-footer">
+        © {{ year }} RWorkCentral Inc.<span>Administrator portal</span>
+      </footer>
+    </main>
   </div>
 </template>
 
 <style scoped>
-.login-page {
+.admin-login {
+  --login-bg: #f3f6fc;
+  --login-card: #fff;
+  --login-text: #17243b;
+  --login-muted: #6b778c;
+  --login-border: #e3e9f3;
+  --login-input: #f8faff;
+  --login-soft: #edf4ff;
   display: grid;
-  min-height: 100vh;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  background: #f7f9fc;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr);
+  min-height: 100dvh;
+  background: var(--login-bg);
+  color: var(--login-text);
 }
+:global(html.dark) .admin-login {
+  --login-bg: #0d1421;
+  --login-card: #141d2c;
+  --login-text: #f1f5f9;
+  --login-muted: #acb9cc;
+  --login-border: #2b3a50;
+  --login-input: #192334;
+  --login-soft: #1a2d4c;
+}
+.admin-login *, .admin-login *::before, .admin-login *::after { box-sizing: border-box; }
 
 /* =========================
    BRAND SIDE
 ========================= */
-
 .brand-panel {
   position: relative;
+  isolation: isolate;
   display: flex;
-  min-height: 100vh;
-  overflow: hidden;
   flex-direction: column;
-  padding: 44px 56px 32px;
-  background:
-    radial-gradient(circle at 80% 20%, rgba(48, 125, 255, 0.32), transparent 30%),
-    radial-gradient(circle at 20% 80%, rgba(38, 102, 246, 0.22), transparent 32%),
-    linear-gradient(145deg, #073c82 0%, #062b65 45%, #041d46 100%);
-  color: white;
-}
-
-.brand-overlay {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(120deg, rgba(255, 255, 255, 0.04), transparent 50%);
-}
-
-.brand-content,
-.brand-footer {
-  position: relative;
-  z-index: 2;
-}
-
-.brand-content {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-}
-
-/* Logo on the left, portal label on the right (same as the employee login). */
-.brand {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 36px;
+  min-width: 0;
+  padding: clamp(28px, 3.6vw, 56px);
+  overflow: hidden;
+  color: #fff;
+  background: radial-gradient(ellipse at 100% 0%, #2872d469, transparent 60%), linear-gradient(145deg, #073e83, #062a61 55%, #041e48);
 }
+.brand-bg { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.brand-grid {
+  position: absolute; inset: -1px;
+  background-image: linear-gradient(rgba(255, 255, 255, .05) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .05) 1px, transparent 1px);
+  background-size: 52px 52px;
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 60% 45%, #000 25%, transparent 80%);
+  mask-image: radial-gradient(ellipse 80% 70% at 60% 45%, #000 25%, transparent 80%);
+}
+.brand-orb { position: absolute; border-radius: 50%; filter: blur(70px); }
+.orb-a { top: -160px; right: -120px; width: 480px; height: 480px; background: radial-gradient(circle, #327cff, transparent 65%); opacity: .5; animation: orb-float 20s ease-in-out infinite; }
+.orb-b { bottom: -200px; left: -160px; width: 440px; height: 440px; background: radial-gradient(circle, #7c4dff, transparent 65%); opacity: .3; animation: orb-float 26s ease-in-out infinite reverse; }
+.brand-ring { position: absolute; border: 1px solid #ffffff0d; border-radius: 50%; }
+.ring-a { width: 560px; height: 560px; right: -260px; bottom: -340px; }
+.ring-b { width: 760px; height: 760px; right: -360px; bottom: -440px; }
+@keyframes orb-float { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-60px, 50px); } }
 
-/* Same size as the employee login logo: 170 × 48. */
-.login-brand-image {
-  display: block;
-  width: 170px;
-  max-width: 100%;
-  height: 48px;
-  object-fit: contain;
-  object-position: left center;
-}
+.brand-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+.brand-logo { display: block; width: 170px; max-width: 100%; height: 48px; object-fit: contain; object-position: left center; }
+.portal-pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 13px; border: 1px solid #ffffff24; border-radius: 30px; background: #ffffff0a; color: #e1edff; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.portal-dot { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 3px rgba(74, 222, 128, .18); }
 
-.portal-pill {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #d6e6ff;
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
-}
+.brand-body { display: grid; gap: 34px; }
+.eyebrow { margin: 0 0 16px; color: #b4cdf0; font-size: 11px; font-weight: 600; letter-spacing: 1.8px; }
+.brand-message h2 { margin: 0; font-size: clamp(32px, 3.4vw, 52px); font-weight: 700; line-height: 1.12; letter-spacing: -1.6px; }
+.brand-message h2 span { color: #a9cdfd; }
+.brand-description { max-width: 520px; margin: 18px 0 0; color: #bed1eb; font-size: 15px; line-height: 1.8; }
 
-.portal-dot {
-  width: 7px;
-  height: 7px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: #4ade80;
-  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.18);
-}
+/* product preview */
+.preview { position: relative; max-width: 560px; padding: 10px 0 16px; }
+.preview-card { padding: 14px; border: 1px solid #ffffff1f; border-radius: 16px; background: linear-gradient(160deg, #ffffff17, #ffffff08); box-shadow: 0 24px 60px #0000004d; backdrop-filter: blur(6px); transform: perspective(1200px) rotateY(-6deg) rotateX(3deg); }
+.preview-bar { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
+.preview-bar i { width: 9px; height: 9px; border-radius: 50%; background: #ff6b6b; }
+.preview-bar i:nth-child(2) { background: #fbbf24; }
+.preview-bar i:nth-child(3) { background: #34d399; }
+.preview-bar span { margin-left: 8px; color: #a7bedc; font-size: 11px; }
+.preview-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.preview-kpis div { padding: 10px 12px; border: 1px solid #ffffff14; border-radius: 10px; background: #ffffff0d; }
+.preview-kpis small { display: flex; align-items: center; gap: 5px; color: #a7bedc; font-size: 10.5px; }
+.preview-kpis b { display: block; margin-top: 4px; font-size: 20px; }
+.preview-kpis em { color: #a7bedc; font-size: 10.5px; font-style: normal; }
+.preview-kpis em.up { color: #6ee7a8; }
+.preview-chart { margin-top: 8px; padding: 10px 12px; border: 1px solid #ffffff14; border-radius: 10px; background: #ffffff0d; }
+.preview-chart small { display: flex; align-items: center; gap: 5px; color: #a7bedc; font-size: 10.5px; }
+.bars { display: flex; align-items: flex-end; gap: 8px; height: 70px; margin-top: 8px; }
+.bars span { flex: 1; border-radius: 6px 6px 3px 3px; background: linear-gradient(180deg, #5b9bff, #2d6fea); transform-origin: bottom; animation: bar-grow .8s cubic-bezier(.2, .8, .2, 1) both; }
+.bars span:nth-last-child(-n+2) { background: linear-gradient(180deg, #a9cdfd88, #5b9bff66); }
+@keyframes bar-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.float-chip { position: absolute; display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 10px; background: #fff; color: #17243b; font-size: 12px; font-weight: 600; box-shadow: 0 12px 30px #00000040; animation: chip-float 6s ease-in-out infinite; }
+.float-chip svg { color: #16a663; }
+.chip-a { top: -6px; right: -10px; }
+.chip-b { bottom: -2px; left: -14px; animation-delay: 1.5s; }
+.chip-b svg { color: #246bfd; }
+@keyframes chip-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
 
-.brand-message {
-  margin-top: 85px;
-  margin-bottom: auto;
-  max-width: 570px;
-}
-
-.eyebrow {
-  display: inline-flex;
-  padding: 6px 9px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #acd0ff;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 1px;
-}
-
-.brand-message h2 {
-  margin: 20px 0 16px;
-  font-size: clamp(32px, 3.2vw, 48px);
-  line-height: 1.14;
-  letter-spacing: -1.5px;
-}
-
-.brand-message p {
-  max-width: 500px;
-  margin: 0;
-  color: #b8cce6;
-  font-size: 13px;
-  line-height: 1.8;
-}
-
-.feature-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 38px;
-}
-
-.feature-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.feature-icon {
-  display: flex;
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 8px;
-  background: rgba(62, 137, 255, 0.16);
-  color: #77afff;
-}
-
-.feature-item strong,
-.feature-item span {
-  display: block;
-}
-
-.feature-item strong {
-  font-size: 10px;
-}
-
-.feature-item span {
-  margin-top: 4px;
-  color: #9cb8d8;
-  font-size: 8px;
-  line-height: 1.5;
-}
-
-.brand-footer {
-  color: #7396be;
-  font-size: 9px;
-}
+.brand-features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.brand-feature { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border: 1px solid #ffffff14; border-radius: 14px; background: #ffffff0a; }
+.feature-icon { display: grid; flex-shrink: 0; place-items: center; width: 40px; height: 40px; border: 1px solid #ffffff18; border-radius: 11px; background: #ffffff0b; color: #c1dcff; }
+.brand-feature h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.brand-feature p { margin: 0; color: #aac1df; font-size: 12px; line-height: 1.6; }
+.brand-footer { margin: 0; color: #a7bedc; font-size: 12px; }
 
 /* =========================
    LOGIN SIDE
 ========================= */
-
-.login-panel {
-  display: flex;
-  min-height: 100vh;
-  align-items: center;
-  justify-content: center;
-  padding: 45px;
-  background: #f7f9fc;
-}
-
-.login-wrapper {
-  width: 100%;
-  max-width: 410px;
-}
-
-.login-header h2 {
-  margin: 0 0 5px;
-  color: #172033;
-  font-size: 28px;
-  letter-spacing: -0.6px;
-}
-
-.login-header p {
-  margin: 0;
-  color: #7d8899;
-  font-size: 11px;
-  line-height: 1.65;
-}
-
-.error-message {
-  margin-top: 18px;
-  padding: 10px 12px;
-  border: 1px solid #ffd4d4;
-  border-radius: 8px;
-  background: #fff1f1;
-  color: #dc2626;
-  font-size: 10px;
-}
-
-.login-form {
-  margin-top: 27px;
-}
-
-.field-group {
-  margin-bottom: 17px;
-}
-
-.field-group label {
-  display: block;
-  margin-bottom: 7px;
-  color: #344054;
-  font-size: 10px;
-  font-weight: 600;
-}
-
-.label-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.label-row label {
-  margin-bottom: 7px;
-}
-
-.forgot-button {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: #246bfd;
-  font-size: 9px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.input-control {
-  position: relative;
-  display: flex;
-  height: 47px;
-  align-items: center;
-  border: 1px solid #dfe5ee;
-  border-radius: 9px;
-  background: white;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
-}
-
-.input-control:focus-within {
-  border-color: #75a2ff;
-  box-shadow: 0 0 0 3px rgba(36, 107, 253, 0.08);
-}
-
-.field-icon {
-  margin-left: 13px;
-  flex-shrink: 0;
-  color: #98a2b3;
-}
-
-.input-control input {
-  width: 100%;
-  height: 100%;
-  padding: 0 12px;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: #172033;
-  font-size: 11px;
-}
-
-.input-control input::placeholder {
-  color: #aab3c1;
-}
-
-.password-toggle {
-  display: flex;
-  width: 43px;
-  height: 100%;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  background: transparent;
-  color: #98a2b3;
-  cursor: pointer;
-}
-
-.password-toggle:focus-visible,
-.forgot-button:focus-visible,
-.login-button:focus-visible {
-  outline: 2px solid #246bfd;
-  outline-offset: 2px;
-}
-
-.remember-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: #667085;
-  font-size: 9px;
-  cursor: pointer;
-}
-
-.remember-row input {
-  width: 14px;
-  height: 14px;
-  accent-color: #246bfd;
-}
-
-.login-button {
-  display: flex;
-  width: 100%;
-  height: 47px;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 20px;
-  border: 0;
-  border-radius: 9px;
-  background: linear-gradient(90deg, #246bfd, #317bff);
-  color: white;
-  font-size: 11px;
-  font-weight: 650;
-  box-shadow: 0 8px 18px rgba(36, 107, 253, 0.22);
-  cursor: pointer;
-}
-
-.login-button:disabled {
-  opacity: 0.7;
-  cursor: wait;
-}
-
-.spinner {
-  width: 14px;
-  height: 14px;
-  border: 2px solid rgba(255, 255, 255, 0.35);
-  border-top-color: white;
-  border-radius: 50%;
-  animation: spin 0.7s linear infinite;
-}
-
-.security-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 7px;
-  margin-top: 22px;
-  padding-top: 18px;
-  border-top: 1px solid #e9edf3;
-  color: #98a2b3;
-  font-size: 8px;
-  line-height: 1.6;
-}
-
-.security-note svg {
-  flex-shrink: 0;
-  color: #667085;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
+.login-main { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; min-width: 0; padding: 48px 28px; }
+.login-card { width: 100%; max-width: 440px; padding: 38px; border: 1px solid var(--login-border); border-radius: 22px; background: var(--login-card); box-shadow: 0 12px 48px #15315b0d; }
+.welcome-icon { display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 24px; border-radius: 15px; background: var(--login-soft); color: #246bfd; }
+.card-eyebrow { margin: 0 0 9px; color: #3973cc; font-size: 10px; font-weight: 600; letter-spacing: 1.5px; }
+h1 { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.25; letter-spacing: -1px; }
+.login-description { margin: 10px 0 0; color: var(--login-muted); font-size: 14px; line-height: 1.7; }
+.login-form { display: grid; gap: 20px; margin-top: 30px; }
+.field-group { min-width: 0; }
+label { display: block; margin-bottom: 9px; font-size: 13px; font-weight: 500; }
+.input-wrap { display: flex; align-items: center; min-width: 0; min-height: 52px; border: 1px solid var(--login-border); border-radius: 11px; background: var(--login-input); transition: border-color .15s, box-shadow .15s; }
+.input-wrap:focus-within { border-color: #6d9df6; box-shadow: 0 0 0 3px #246bfd1f; }
+.field-icon { flex-shrink: 0; margin-left: 15px; color: #8b9bb1; }
+.input-wrap input { width: 100%; min-width: 0; height: 50px; padding: 12px; border: 0; border-radius: inherit; outline: 0; background: transparent; color: var(--login-text); font: inherit; font-size: 15px; box-shadow: none; }
+.input-wrap input::placeholder { color: #8a98ad; font-size: 14px; }
+.password-label { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 9px; }
+.password-label label { margin-bottom: 0; }
+.help-button { min-height: 32px; padding: 0; border: 0; background: transparent; color: #3973cc; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.password-eye { display: grid; flex-shrink: 0; place-items: center; width: 44px; height: 46px; margin-right: 3px; border: 0; border-radius: 9px; background: transparent; color: var(--login-muted); cursor: pointer; }
+.password-eye:hover { background: var(--login-soft); color: #246bfd; }
+.options-row { display: flex; align-items: center; margin-top: -4px; }
+.remember-label { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--login-muted); font-size: 13px; cursor: pointer; user-select: none; }
+.remember-label input { width: 16px; height: 16px; accent-color: #246bfd; cursor: pointer; }
+.sign-in-button { display: flex; align-items: center; justify-content: center; gap: 11px; min-height: 52px; margin-top: 4px; padding: 14px 16px; border: 0; border-radius: 11px; background: linear-gradient(105deg, #246bfd, #1b5be1); color: #fff; font: inherit; font-size: 15px; font-weight: 600; box-shadow: 0 8px 18px #246bfd33; cursor: pointer; }
+.sign-in-button:hover { filter: brightness(1.06); }
+.sign-in-button:disabled { opacity: .7; cursor: wait; }
+.admin-login button:focus-visible { outline: 2px solid #4e8fff; outline-offset: 3px; }
+.loading-ring { width: 17px; height: 17px; border: 2px solid #ffffff66; border-top-color: #fff; border-radius: 50%; animation: login-spin .7s linear infinite; }
+@keyframes login-spin { to { transform: rotate(360deg); } }
+.login-note { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--login-border); }
+.note-icon { display: grid; flex-shrink: 0; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--login-soft); color: #3973cc; }
+.login-note p { margin: 0; color: var(--login-muted); font-size: 12px; line-height: 1.7; }
+.login-feedback { margin: 16px 0 0; padding: 12px; border-radius: 9px; background: var(--login-soft); color: var(--login-text); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.login-form .login-feedback { margin: 0; }
+.login-feedback.error { background: #fff0f0; color: #b42318; }
+.login-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px 14px; color: var(--login-muted); font-size: 11px; text-align: center; }
+.login-footer span { padding-left: 14px; border-left: 1px solid var(--login-border); }
 
 /* =========================
-   RESPONSIVE (MATCHING EMPLOYEE LOGIN)
+   RESPONSIVE
 ========================= */
-
+/* Narrower screens: feature cards show the title only */
+@media (max-width: 1280px) {
+  .brand-feature { align-items: center; padding: 10px 12px; }
+  .brand-feature p { display: none; }
+  .brand-feature h3 { margin: 0; font-size: 12.5px; }
+}
+/* Short screens (laptops): keep the preview, drop the feature cards so nothing is cut */
+@media (min-width: 1001px) and (max-height: 940px) {
+  .brand-panel { gap: 24px; }
+  .brand-body { gap: 26px; }
+  .brand-features { display: none; }
+  .bars { height: 52px; }
+  .brand-panel { padding-top: 30px; padding-bottom: 26px; }
+  .eyebrow { margin-bottom: 10px; }
+  .brand-message h2 { font-size: clamp(30px, 3vw, 44px); }
+  .brand-description { margin-top: 12px; font-size: 14px; }
+  .preview { padding: 6px 0 10px; }
+  .preview-kpis b { font-size: 18px; }
+  .login-main { gap: 16px; padding-top: 24px; padding-bottom: 24px; }
+  .login-card { padding: 28px 34px; }
+  .welcome-icon { width: 46px; height: 46px; margin-bottom: 16px; }
+  .login-form { gap: 16px; margin-top: 22px; }
+  .login-note { margin-top: 20px; padding-top: 16px; }
+}
 @media (max-width: 1000px) {
-  .login-page {
-    display: flex;
-    flex-direction: column;
-    min-height: 100dvh;
-    background: #f3f6fc;
-  }
-
+  .admin-login { display: flex; flex-direction: column; }
   .brand-panel {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    gap: 16px;
+    gap: 20px;
     min-height: 185px;
-    padding: calc(22px + env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-right, 0px)) 52px max(24px, env(safe-area-inset-left, 0px));
-    border-radius: 0 0 28px 28px;
-    box-shadow: 0 12px 32px rgba(6, 43, 101, 0.22);
+    padding: calc(22px + env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-right, 0px)) 48px max(24px, env(safe-area-inset-left, 0px));
+    border-radius: 0 0 26px 26px;
   }
-
-  .login-brand-image {
-    width: 145px;
-    height: 40px;
+  .brand-logo { width: 145px; height: 40px; }
+  .portal-pill { padding: 7px 10px; font-size: 10px; }
+  .brand-body { gap: 0; }
+  .eyebrow, .brand-description, .preview, .brand-features, .brand-footer { display: none; }
+  .brand-message h2 { font-size: 25px; line-height: 1.2; letter-spacing: -.6px; }
+  .brand-message h2 br { display: none; }
+  .brand-message h2 span { margin-left: 5px; }
+  .login-main {
+    position: relative; z-index: 1; flex: 1; justify-content: flex-start; gap: 22px; margin-top: -24px;
+    padding: 0 max(16px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
   }
-
-  .portal-pill {
-    padding: 6px 11px;
-    font-size: 10px;
-  }
-
-  .brand-message {
-    margin-top: 10px;
-    margin-bottom: 0;
-    max-width: 100%;
-  }
-
-  .brand-message .eyebrow,
-  .brand-message p,
-  .feature-list,
-  .brand-footer {
-    display: none;
-  }
-
-  .brand-message h2 {
-    margin: 4px 0 0;
-    font-size: clamp(22px, 4.8vw, 26px);
-    line-height: 1.22;
-    letter-spacing: -0.6px;
-  }
-
-  .brand-message h2 br {
-    display: none;
-  }
-
-  .login-panel {
-    position: relative;
-    z-index: 2;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    flex: 1;
-    margin-top: -26px;
-    padding: 0 max(16px, env(safe-area-inset-right, 0px)) calc(28px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
-    background: transparent;
-    min-height: auto;
-  }
-
-  .login-wrapper {
-    width: 100%;
-    max-width: 460px;
-    padding: 30px 24px;
-    border: 1px solid #e3e9f3;
-    border-radius: 22px;
-    background: #ffffff;
-    box-shadow: 0 12px 40px rgba(15, 33, 64, 0.08);
-  }
-
-  .login-header h2 {
-    margin: 0 0 4px;
-    font-size: 25px;
-  }
-
-  .login-header p {
-    font-size: 13px;
-  }
-
-  .input-control {
-    height: 50px;
-    border-radius: 11px;
-  }
-
-  .input-control input {
-    font-size: 15px;
-  }
-
-  .login-button {
-    height: 50px;
-    font-size: 13.5px;
-    border-radius: 11px;
-  }
-
-  .forgot-button {
-    min-height: 36px;
-    font-size: 11.5px;
-  }
-
-  .remember-row {
-    font-size: 11.5px;
-  }
+  .login-card { max-width: 470px; padding: 26px; }
+  .welcome-icon { width: 46px; height: 46px; margin-bottom: 18px; }
+  .login-form { gap: 18px; margin-top: 24px; }
+  h1 { font-size: 28px; }
+  .help-button { min-height: 44px; }
 }
-
-@media (max-width: 480px) {
-  /* Keep the logo and the label on one row on small phones. */
-  .portal-pill {
-    padding: 5px 9px;
-    font-size: 9px;
-  }
-}
-
 @media (max-width: 380px) {
-  .brand-panel {
-    padding-left: 18px;
-    padding-right: 18px;
-    border-radius: 0 0 22px 22px;
-  }
-
-  .login-brand-image {
-    width: 120px;
-  }
-
-  .brand-message h2 {
-    font-size: 20px;
-  }
-
-  .login-panel {
-    padding-left: 12px;
-    padding-right: 12px;
-    margin-top: -22px;
-  }
-
-  .login-wrapper {
-    padding: 22px 18px;
-    border-radius: 18px;
-  }
-
-  .login-header h2 {
-    font-size: 22px;
-  }
+  .brand-panel { padding-left: 20px; padding-right: 20px; }
+  .brand-logo { width: 125px; }
+  .portal-pill { padding: 6px 8px; font-size: 9px; }
+  .brand-message h2 { font-size: 21px; }
+  .login-main { padding-left: 12px; padding-right: 12px; }
+  .login-card { padding: 22px 19px; border-radius: 18px; }
+  h1 { font-size: 26px; }
+  .login-footer span { padding-left: 0; border-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-orb, .float-chip, .bars span, .loading-ring { animation: none; }
+  .input-wrap { transition: none; }
 }
 </style>
