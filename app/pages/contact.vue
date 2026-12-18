@@ -3,14 +3,16 @@
 import { computed, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import {
-  ArrowRight, CalendarCheck, CheckCircle2, Clock3, Headphones, Mail, MapPin, MessageCircle, Phone, Send,
+  ArrowRight, CheckCircle2, Clock3, Headphones, Mail, MapPin, MessageCircle, Phone, Send,
 } from 'lucide-vue-next'
 import { useSaasData } from '~/composables/saas/useSaasData'
+import { useInquiries } from '~/composables/saas/useInquiries'
 
 definePageMeta({ layout: 'website' })
 
 const route = useRoute()
 const { state } = useSaasData()
+const inquiries = useInquiries()
 
 // Contact details shown on the page. Replace the phone / Viber with the real ones.
 const CONTACT = {
@@ -22,7 +24,6 @@ const CONTACT = {
 }
 
 const TOPICS = [
-  { value: 'demo', label: 'Book a demo', icon: CalendarCheck },
   { value: 'pricing', label: 'Pricing and plans', icon: MessageCircle },
   { value: 'support', label: 'Help with my account', icon: Headphones },
   { value: 'other', label: 'Something else', icon: Mail },
@@ -31,7 +32,7 @@ const TOPICS = [
 const sizes = ['1–10', '11–25', '26–50', '51–100', '101–300', '300+']
 
 const form = reactive({
-  topic: (TOPICS.some(t => t.value === route.query.topic) ? String(route.query.topic) : 'demo') as typeof TOPICS[number]['value'],
+  topic: (TOPICS.some(t => t.value === route.query.topic) ? String(route.query.topic) : 'pricing') as typeof TOPICS[number]['value'],
   name: '',
   company: '',
   email: '',
@@ -57,7 +58,8 @@ const submit = async () => {
   touched.value = true
   if (Object.keys(errors.value).length) return
   sending.value = true
-  await new Promise(r => setTimeout(r, 900)) // sample only: the API call goes here
+  await new Promise(r => setTimeout(r, 900)) // sample only: later POST /api/saas/inquiries
+  inquiries.add({ ...form }) // sample: shows up in Super Admin › Inquiries (same browser)
   sending.value = false
   sent.value = true
   window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -89,7 +91,7 @@ const channels = computed(() => [
       <div class="rw-container contact-hero__inner">
         <span class="contact-hero__eyebrow"><Headphones :size="16" /> We're here to help</span>
         <h1>Talk to the RWorkCentral team</h1>
-        <p>Questions about plans, a demo for your HR team, or help with your account. Send us a message and we'll get back to you.</p>
+        <p>Questions about plans or help with your account? Send us a message and we'll get back to you.</p>
       </div>
     </section>
 
@@ -103,13 +105,13 @@ const channels = computed(() => [
               <h2>Message sent!</h2>
               <p>
                 Thanks, <b>{{ form.name.split(' ')[0] }}</b>. We'll reply to <b>{{ form.email }}</b>
-                within one business day{{ form.topic === 'demo' ? ' to set your demo schedule' : '' }}.
+                within one business day.
               </p>
               <div class="sent__actions">
-                <NuxtLink to="/signup" class="rw-btn rw-btn--primary rw-btn--lg">Get started <ArrowRight :size="18" /></NuxtLink>
+                <NuxtLink to="/request-demo" class="rw-btn rw-btn--primary rw-btn--lg">Request a demo <ArrowRight :size="18" /></NuxtLink>
                 <button type="button" class="rw-btn rw-btn--secondary rw-btn--lg" @click="reset">Send another</button>
               </div>
-              <small>Sample screen: messages are sent once the backend is connected.</small>
+              <small>Sample screen: your message appears in Super Admin › Inquiries on this browser.</small>
             </div>
 
             <form v-else key="form" class="form" novalidate @submit.prevent="submit">
@@ -217,9 +219,9 @@ const channels = computed(() => [
           </div>
 
           <div class="demo-box">
-            <h3>Ready to get started?</h3>
-            <p>Sign up in minutes and pay monthly with GCash, Maya, QR Ph or card. No long-term contract.</p>
-            <NuxtLink to="/signup" class="rw-btn rw-btn--lg demo-box__btn">Get started <ArrowRight :size="18" /></NuxtLink>
+            <h3>Want to see it in action?</h3>
+            <p>Book a free demo. We'll walk your team through RWorkCentral using your own setup.</p>
+            <NuxtLink to="/request-demo" class="rw-btn rw-btn--lg demo-box__btn">Request a demo <ArrowRight :size="18" /></NuxtLink>
           </div>
         </aside>
       </div>
@@ -259,7 +261,7 @@ const channels = computed(() => [
 .form__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .form__wide { grid-column: 1 / -1; }
 
-.topics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 0; padding: 0; border: 0; }
+.topics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0; padding: 0; border: 0; }
 .topics legend { margin-bottom: 8px; padding: 0; }
 .topic { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-card-soft); color: var(--text-secondary); font-size: 13px; font-weight: 600; cursor: pointer; transition: border-color .18s, box-shadow .18s, background .18s, color .18s; }
 .topic input { position: absolute; opacity: 0; pointer-events: none; }
@@ -307,7 +309,7 @@ const channels = computed(() => [
 }
 @media (max-width: 1024px) {
   .contact-grid { grid-template-columns: 1fr; }
-  .topics { grid-template-columns: repeat(2, 1fr); }
+  .topics { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
   .contact-hero { padding: 44px 0 104px; }

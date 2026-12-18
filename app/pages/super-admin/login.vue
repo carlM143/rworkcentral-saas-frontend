@@ -65,7 +65,7 @@ const fillSample = () => {
       <div class="sa-auth__copy">
         <span class="sa-auth__tag"><ShieldCheck :size="15" /> Super Admin</span>
         <h1>Platform control,<br><span>in one place.</span></h1>
-        <p>Manage client companies, plans, invoices and HitPay payments for RWorkCentral.</p>
+        <p>Manage plans, client companies and website inquiries for RWorkCentral.</p>
       </div>
       <small>Authorized personnel only. Sign-ins are recorded.</small>
     </aside>

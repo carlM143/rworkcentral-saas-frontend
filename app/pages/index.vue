@@ -24,9 +24,9 @@ const features = [
 ]
 
 const steps = [
-  { icon: UserPlus, title: 'Sign up and choose a plan', text: 'Create your company account in minutes and pick the plan that fits your team.' },
-  { icon: Users, title: 'Pay and set up your company', text: 'Pay your first bill, then add departments, schedules and employees, or import them from a file.' },
-  { icon: CreditCard, title: 'Pay monthly when billed', text: 'We send a payment link each month. Pay with GCash, Maya, QR Ph or card.' },
+  { icon: UserPlus, title: 'Request a free demo', text: 'Tell us about your company. We walk your team through RWorkCentral and help you pick a plan.' },
+  { icon: Users, title: 'We set up your account', text: 'Pay your first bill, then we open your company account. Add departments, schedules and employees, or import them from a file.' },
+  { icon: CreditCard, title: 'Pay monthly when billed', text: 'Pay securely through HitPay. Renew each month from your Billing page.' },
 ]
 
 const highlights = [
@@ -74,12 +74,13 @@ const sparkStyle = (n: number) => {
             so HR spends less time on spreadsheets and more time on people.
           </p>
           <div class="hero__cta">
-            <NuxtLink to="/signup" class="rw-btn rw-btn--primary rw-btn--lg">
-              Get started <ArrowRight :size="18" />
+            <NuxtLink to="/request-demo" class="rw-btn rw-btn--primary rw-btn--lg">
+              Request a demo <ArrowRight :size="18" />
             </NuxtLink>
             <NuxtLink to="/pricing" class="rw-btn rw-btn--lg hero__ghost">See pricing</NuxtLink>
           </div>
           <ul class="hero__notes">
+            <li><CheckCircle2 :size="16" /> Free demo</li>
             <li><CheckCircle2 :size="16" /> No long-term contract</li>
             <li><CheckCircle2 :size="16" /> Pay monthly, no auto-charge</li>
           </ul>
@@ -213,7 +214,7 @@ const sparkStyle = (n: number) => {
           <h2>Pay monthly. Only when you are billed.</h2>
           <p>
             Every month we send a secure HitPay payment link to your email and inside the app.
-            Pay with GCash, Maya, QR Ph or card. Your card is never saved or charged automatically.
+            Payments go through HitPay's secure page. Nothing is saved or charged automatically.
             If a bill stays unpaid for {{ GRACE_DAYS }} days after the due date, access is paused until payment.
             Your data stays safe.
           </p>
@@ -225,8 +226,8 @@ const sparkStyle = (n: number) => {
     <section class="cta">
       <div class="rw-container cta__inner rw-reveal">
         <h2>Ready to simplify HR?</h2>
-        <p>Sign up in minutes and pay monthly with GCash, Maya, QR Ph or card.</p>
-        <NuxtLink to="/signup" class="rw-btn rw-btn--lg cta__btn">Get started <ArrowRight :size="18" /></NuxtLink>
+        <p>See RWorkCentral with your own HR setup. Book a free demo with our team.</p>
+        <NuxtLink to="/request-demo" class="rw-btn rw-btn--lg cta__btn">Request a demo <ArrowRight :size="18" /></NuxtLink>
       </div>
     </section>
   </div>

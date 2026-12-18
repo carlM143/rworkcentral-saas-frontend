@@ -73,7 +73,7 @@ const submit = async () => {
 
 const perks = [
   'Every module in your chosen plan',
-  'Pay monthly with GCash, Maya, QR Ph or card',
+  'Pay monthly through HitPay',
   'No long-term contract',
   'Your data stays private to your company',
 ]

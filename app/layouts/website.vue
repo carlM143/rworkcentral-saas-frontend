@@ -1,3 +1,7 @@
+<!--
+  Public website of RWorkCentral (SaaS): Landing, Pricing, Contact, Request a demo.
+  Navy header with the white logo (same as the HRIS sidebar), works in light and dark mode.
+-->
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -84,7 +88,7 @@ const year = new Date().getFullYear()
         <div class="site-actions">
           <SaasThemeToggle light />
           <NuxtLink to="/auth/login" class="site-login">Log in</NuxtLink>
-          <NuxtLink to="/signup" class="rw-btn rw-btn--primary rw-btn--sm site-cta">Get started</NuxtLink>
+          <NuxtLink to="/request-demo" class="rw-btn rw-btn--primary rw-btn--sm site-cta">Request demo</NuxtLink>
           <button type="button" class="rw-icon-btn site-burger" aria-label="Open menu" @click="menuOpen = true">
             <Menu :size="22" />
           </button>
@@ -103,7 +107,7 @@ const year = new Date().getFullYear()
           <NuxtLink v-for="l in links" :key="l.label" :to="l.to" class="site-mobile__link">{{ l.label }}</NuxtLink>
           <div class="site-mobile__cta">
             <NuxtLink to="/auth/login" class="rw-btn rw-btn--secondary rw-btn--block">Log in</NuxtLink>
-            <NuxtLink to="/signup" class="rw-btn rw-btn--primary rw-btn--block">Get started</NuxtLink>
+            <NuxtLink to="/request-demo" class="rw-btn rw-btn--primary rw-btn--block">Request demo</NuxtLink>
           </div>
         </div>
       </div>
@@ -138,7 +142,7 @@ const year = new Date().getFullYear()
           <h4>Product</h4>
           <NuxtLink to="/#features">Features</NuxtLink>
           <NuxtLink to="/pricing">Pricing</NuxtLink>
-          <NuxtLink to="/signup">Sign up</NuxtLink>
+          <NuxtLink to="/request-demo">Request a demo</NuxtLink>
         </div>
         <div>
           <h4>Company</h4>
@@ -148,7 +152,7 @@ const year = new Date().getFullYear()
         </div>
         <div>
           <h4>Payments</h4>
-          <p class="site-footer__pay">Monthly, pay when billed. GCash, Maya, QR Ph and cards through HitPay. No automatic card charges.</p>
+          <p class="site-footer__pay">Monthly plans, paid securely through HitPay. No automatic charges.</p>
         </div>
       </div>
       <div class="rw-container site-footer__bottom">

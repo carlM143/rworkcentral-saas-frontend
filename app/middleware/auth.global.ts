@@ -3,10 +3,10 @@ import { useTenantBilling } from '~/composables/saas/useTenantBilling'
 import { useSuperAdminAuth } from '~/composables/saas/useSuperAdminAuth'
 
 // SaaS pages that do not use the HRIS sign-in:
-//   public website (Landing, Pricing, Contact, Sign up, Checkout) – open to everyone
+//   public website (Landing, Pricing, Contact, Request demo, Sign up, Checkout) – open to everyone
 //   /super-admin  platform owner portal, with its own Super Admin sign-in
 //                 (sample account for now; Laravel guard comes with the backend)
-const WEBSITE_PAGES = ['/', '/pricing', '/contact', '/signup', '/checkout']
+const WEBSITE_PAGES = ['/', '/pricing', '/contact', '/request-demo', '/signup', '/checkout']
 const SAAS_PREFIXES = ['/super-admin']
 
 // Super Admin pages that open without signing in

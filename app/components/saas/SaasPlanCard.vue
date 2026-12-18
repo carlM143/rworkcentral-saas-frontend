@@ -30,11 +30,11 @@ const bullets = computed(() => props.plan.highlights?.length
     <p class="plan__limit"><b>{{ limitText(plan.maxEmployees) }}</b></p>
 
     <NuxtLink
-      :to="{ path: '/signup', query: { plan: plan.id } }"
+      :to="{ path: '/request-demo', query: { plan: plan.id } }"
       class="rw-btn rw-btn--block"
       :class="plan.popular ? 'rw-btn--primary' : 'rw-btn--secondary'"
     >
-      Select {{ plan.name }}
+      Get started
     </NuxtLink>
 
     <ul class="plan__features">

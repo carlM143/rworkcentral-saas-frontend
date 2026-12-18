@@ -1,3 +1,10 @@
+<!--
+  Shown instead of the page when the company cannot use the HRIS yet or anymore:
+  - pending: just signed up, first bill not paid (no free trial)
+  - suspended: unpaid after the grace period
+  Admin portal: only Billing can be opened (to pay).
+  Employee portal: a message to contact HR.
+-->
 <script setup lang="ts">
 import { CreditCard, Lock, ShieldCheck } from 'lucide-vue-next'
 import { useTenantBilling } from '~/composables/saas/useTenantBilling'
@@ -53,7 +60,7 @@ const { state, openInvoice } = useTenantBilling()
       </template>
 
       <small v-if="state.status !== 'pending'" class="rw-lock__note"><ShieldCheck :size="14" /> No data is deleted while access is paused.</small>
-      <small v-else class="rw-lock__note"><ShieldCheck :size="14" /> Pay with GCash, Maya, QR Ph or card through HitPay.</small>
+      <small v-else class="rw-lock__note"><ShieldCheck :size="14" /> Pay securely through HitPay.</small>
     </div>
   </section>
 </template>
