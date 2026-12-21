@@ -1,3 +1,4 @@
+import { isPlanDenied } from '~/utils/planAccess'
 
 export interface AuthRole {
   id?: number
@@ -19,6 +20,9 @@ export interface AuthUser {
   role?: string | AuthRole | null
   roles?: Array<string | AuthRole>
   privileges?: AuthPrivilege[]
+  /** Privileges (`module:name`) the tenant's plan blocks, even for Administrator. */
+  plan_denied?: string[]
+  plan_modules?: string[] | null
   user_type?: string
   type?: string
   [key: string]: unknown
@@ -133,12 +137,17 @@ export const useAuth = () => {
     roleName.value === 'administrator' || roleName.value === 'admin',
   )
 
+  const portalPlanDenied = (name: Portal) =>
+    isPlanDenied(user.value?.plan_denied, 'portal', name)
+
   const hasPortalPrivilege = (name: 'admin' | 'employee') =>
+    !portalPlanDenied(name) &&
     Array.isArray(user.value?.privileges) &&
     user.value.privileges.some(p => p.module === 'portal' && p.name === name)
 
   /** Can this user sign in to the portal? (Roles & Permissions › Portal Access) */
   const canUsePortal = (name: Portal): boolean => {
+    if (portalPlanDenied(name)) return false
     if (name === 'admin') {
       return isAdministrator.value || hasPortalPrivilege('admin') ||
         (!hasAnyPortalPrivilege() && ADMIN_ROLES.has(roleName.value))
@@ -171,7 +180,7 @@ export const useAuth = () => {
       return activePortal.value
     }
 
-    if (isAdministrator.value || hasPortalPrivilege('admin')) {
+    if ((isAdministrator.value && !portalPlanDenied('admin')) || hasPortalPrivilege('admin')) {
       return 'admin'
     }
 
@@ -179,11 +188,11 @@ export const useAuth = () => {
       return 'employee'
     }
 
-    if (ADMIN_ROLES.has(roleName.value)) {
+    if (ADMIN_ROLES.has(roleName.value) && !portalPlanDenied('admin')) {
       return 'admin'
     }
 
-    if (EMPLOYEE_ROLES.has(roleName.value)) {
+    if (EMPLOYEE_ROLES.has(roleName.value) && !portalPlanDenied('employee')) {
       return 'employee'
     }
 
@@ -207,6 +216,8 @@ export const useAuth = () => {
     privilege: string,
   ): boolean => {
     if (!authenticated.value) return false
+    // The plan check sits above the Administrator bypass.
+    if (isPlanDenied(user.value?.plan_denied, module, privilege)) return false
     if (isAdministrator.value) return true
 
     return privileges.value.some(item =>
@@ -230,6 +241,7 @@ export const useAuth = () => {
     token: string
     user: AuthUser
     remember: boolean
+    tenant?: string | null
   }) => {
     if (!import.meta.client) return
 
@@ -245,6 +257,7 @@ export const useAuth = () => {
       'rworkcentral-auth',
       'rworkcentral-token',
       'rworkcentral-user',
+      'rworkcentral-tenant',
     ]) {
       otherStorage.removeItem(key)
     }
@@ -255,6 +268,10 @@ export const useAuth = () => {
       'rworkcentral-user',
       JSON.stringify(options.user),
     )
+
+    // Company code, sent as X-Tenant on every API request.
+    if (options.tenant) storage.setItem('rworkcentral-tenant', options.tenant)
+    else storage.removeItem('rworkcentral-tenant')
 
     token.value = options.token
     user.value = options.user
@@ -322,7 +339,7 @@ export const useAuth = () => {
       const status =
         apiError.statusCode ?? apiError.status
 
-      if (status === 401) {
+      if (status === 401 || status === 402) {
         clearSession()
       }
 
@@ -339,6 +356,7 @@ export const useAuth = () => {
         storage.removeItem('rworkcentral-auth')
         storage.removeItem('rworkcentral-token')
         storage.removeItem('rworkcentral-user')
+        storage.removeItem('rworkcentral-tenant')
       }
       localStorage.removeItem('rworkcentral-portal')
     }

@@ -20,8 +20,6 @@ import NotificationBell from '~/components/admin/notifications/NotificationBell.
 import AppConfirmHost from '~/components/shared/AppConfirmHost.vue'
 import GlobalSearch from '~/components/admin/GlobalSearch.vue'
 import BillingBanner from '~/components/saas/BillingBanner.vue'
-import SubscriptionLock from '~/components/saas/SubscriptionLock.vue'
-import { useTenantBilling } from '~/composables/saas/useTenantBilling'
 
 const route = useRoute()
 const router = useRouter()
@@ -42,10 +40,6 @@ const {
 
 const sidebarOpen = ref(false)
 
-// SaaS subscription: banner (trial / due / grace) and lock when unpaid.
-// When locked, only Billing can be opened so the admin can pay.
-const billing = useTenantBilling()
-const lockedOut = computed(() => billing.isLocked.value && !route.path.startsWith('/admin/billing'))
 const isDark = ref(false)
 const companyMenuOpen = ref(false)
 const companyMenuRef = ref<HTMLElement | null>(null)
@@ -728,11 +722,8 @@ onBeforeUnmount(() => {
         </div>
 
         <template v-else>
-          <SubscriptionLock v-if="lockedOut" portal="admin" />
-          <template v-else>
-            <BillingBanner />
-            <slot />
-          </template>
+          <BillingBanner />
+          <slot />
         </template>
       </main>
     </div>

@@ -23,6 +23,7 @@ interface LoginResponse {
     token?: string
     access_token?: string
     user?: AuthUser
+    tenant?: { id?: string }
   }
 }
 
@@ -33,6 +34,15 @@ const showPassword = ref(false)
 const isSubmitting = ref(false)
 const errorMessage = ref('')
 const helpMessage = ref('')
+
+// Set when a request was refused mid-session because the subscription ended.
+onMounted(() => {
+  const notice = sessionStorage.getItem('rworkcentral-login-notice')
+  if (notice) {
+    errorMessage.value = notice
+    sessionStorage.removeItem('rworkcentral-login-notice')
+  }
+})
 
 const features = [
   { icon: CalendarDays, title: 'Stay on top of your schedule', text: 'Your attendance and leave credits, together.' },
@@ -84,6 +94,7 @@ const handleLogin = async () => {
     auth.setSession({
       token,
       user,
+      tenant: response.data?.tenant?.id ?? null,
       remember: rememberMe.value,
     })
 
@@ -101,6 +112,7 @@ const handleLogin = async () => {
     const apiError = error as {
       data?: {
         message?: string
+        payment_instructions?: string
         errors?: Record<string, string[]>
       }
     }
@@ -110,7 +122,9 @@ const handleLogin = async () => {
 
     errorMessage.value =
       validationMessage
-      ?? apiError.data?.message
+      ?? (apiError.data?.message
+        ? (apiError.data.payment_instructions ? `${apiError.data.message}\n\n${apiError.data.payment_instructions}` : apiError.data.message)
+        : undefined)
       ?? 'Unable to sign in. Please check your credentials and try again.'
   } finally {
     isSubmitting.value = false
@@ -614,6 +628,7 @@ label {
   line-height: 1.8;
 }
 .login-feedback {
+  white-space: pre-line;
   padding: 12px;
   margin: 16px 0 0;
   border-radius: 9px;

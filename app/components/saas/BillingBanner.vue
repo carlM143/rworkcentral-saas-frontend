@@ -1,20 +1,22 @@
 <!--
   Subscription notice at the top of every HRIS page:
-  bill due (blue), grace period (red, cannot be closed).
+  payment due within 7 days (blue), due today or overdue (red, cannot be closed).
 -->
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { AlertTriangle, CreditCard, Sparkles, X } from 'lucide-vue-next'
+import { computed, onMounted, ref, watch } from 'vue'
+import { AlertTriangle, CreditCard, X } from 'lucide-vue-next'
 import { useTenantBilling } from '~/composables/saas/useTenantBilling'
 import '~/assets/css/saas.css'
 
 const props = withDefaults(defineProps<{ billingPath?: string }>(), { billingPath: '/admin/billing' })
 
-const { banner, state } = useTenantBilling()
+const billing = useTenantBilling()
+const { banner, state } = billing
+onMounted(() => { billing.load() })
 const hidden = ref(false)
 
 const DISMISS_KEY = 'rw-billing-banner-hidden'
-const key = computed(() => `${state.status}:${state.paidUntil}`)
+const key = computed(() => `${state.data?.status}:${state.data?.paid_until}`)
 
 watch(key, (k) => {
   try { hidden.value = sessionStorage.getItem(DISMISS_KEY) === k } catch { hidden.value = false }
@@ -25,17 +27,19 @@ const dismiss = () => {
   try { sessionStorage.setItem(DISMISS_KEY, key.value) } catch { /* ignore */ }
 }
 
-const icon = computed(() => (banner.value?.tone === 'red' ? AlertTriangle : banner.value?.tone === 'purple' ? Sparkles : CreditCard))
-const show = computed(() => !!banner.value && !(banner.value.dismissible && hidden.value))
+const warn = computed(() => banner.value?.tone === 'warn')
+const icon = computed(() => (warn.value ? AlertTriangle : CreditCard))
+// the 'due today / overdue' notice cannot be closed
+const show = computed(() => !!banner.value && !(!warn.value && hidden.value))
 </script>
 
 <template>
   <Transition name="rw-banner">
-    <div v-if="show && banner" class="rw-billing-banner" :class="`is-${banner.tone}`" role="status">
+    <div v-if="show && banner" class="rw-billing-banner" :class="warn ? 'is-red' : 'is-blue'" role="status">
       <span class="rw-billing-banner__icon"><component :is="icon" :size="18" /></span>
       <p>{{ banner.text }}</p>
-      <NuxtLink :to="props.billingPath" class="rw-billing-banner__btn">{{ banner.action }}</NuxtLink>
-      <button v-if="banner.dismissible" type="button" class="rw-billing-banner__x" aria-label="Hide for now" @click="dismiss">
+      <NuxtLink :to="props.billingPath" class="rw-billing-banner__btn">View billing</NuxtLink>
+      <button v-if="!warn" type="button" class="rw-billing-banner__x" aria-label="Hide for now" @click="dismiss">
         <X :size="16" />
       </button>
     </div>

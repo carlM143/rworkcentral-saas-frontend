@@ -2,6 +2,7 @@
 <script setup lang="ts">
 import '~/assets/css/employee-theme.css'
 import { EMPLOYEE_MODULE, employeeFeatureForPath } from '~/utils/employeeAccess'
+import { planIncludes } from '~/utils/planAccess'
 import { ADMIN_MENU } from '~/utils/adminAccess'
 import { useEvaluationReminders } from '~/composables/employee/useMyEvaluations'
 import {
@@ -30,16 +31,18 @@ import {
 } from 'lucide-vue-next'
 
 const route = useRoute()
+const auth = useAuth()
 
 // Number beside Evaluations: forms HR reminded about that are not submitted yet.
 const evaluationReminders = useEvaluationReminders()
 const badgeFor = (to: string) => (to === '/employee/evaluations' ? evaluationReminders.count.value : 0)
-onMounted(() => { void evaluationReminders.refresh() })
-watch(() => route.path, () => { void evaluationReminders.refresh() })
+const evaluationsOn = computed(() => planIncludes(auth.user.value?.plan_modules, 'Evaluations'))
+const refreshReminders = () => { if (evaluationsOn.value) void evaluationReminders.refresh() }
+onMounted(refreshReminders)
+watch(() => route.path, refreshReminders)
 let reminderTimer: ReturnType<typeof setInterval> | undefined
-onMounted(() => { reminderTimer = setInterval(() => { void evaluationReminders.refresh() }, 60000) })
+onMounted(() => { reminderTimer = setInterval(refreshReminders, 60000) })
 onBeforeUnmount(() => { if (reminderTimer) clearInterval(reminderTimer) })
-const auth = useAuth()
 const moreDialog = ref<HTMLDialogElement | null>(null)
 const moreOpen = ref(false)
 const requestDialog = ref<HTMLDialogElement | null>(null)
@@ -142,7 +145,10 @@ const allBottomItems = [
   { label: 'Requests', icon: ClipboardCheck, to: '/employee/requests' },
 ]
 
-const showItem = (to: string) => (to === '/employee/requests' ? requestLinks.value.length > 0 : allowed(to))
+const showItem = (to: string) => {
+  if (to === '/employee/evaluations') return evaluationsOn.value
+  return to === '/employee/requests' ? requestLinks.value.length > 0 : allowed(to)
+}
 const menuItems = computed(() => allMenuItems.filter(item => showItem(item.to)))
 const bottomItems = computed(() => allBottomItems.filter(item => showItem(item.to)))
 
@@ -461,7 +467,7 @@ watch(() => route.fullPath, () => {
           <Landmark :size="20" />
           <span>Loans</span>
         </NuxtLink>
-        <NuxtLink to="/employee/evaluations" :aria-current="route.path.startsWith('/employee/evaluations') ? 'page' : undefined" @click="closeMore">
+        <NuxtLink v-if="evaluationsOn" to="/employee/evaluations" :aria-current="route.path.startsWith('/employee/evaluations') ? 'page' : undefined" @click="closeMore">
           <ClipboardList :size="20" />
           <span>Evaluations</span>
           <b v-if="evaluationReminders.count.value > 0" class="menu-badge">{{ evaluationReminders.count.value }}</b>

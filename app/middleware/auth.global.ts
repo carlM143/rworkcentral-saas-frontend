@@ -4,7 +4,7 @@ import { useTenantBilling } from '~/composables/saas/useTenantBilling'
 // The public website and the Super Admin portal are a separate app:
 // rworkcentral-super-admin. "/" here is the employee portal sign-in.
 
-export default defineNuxtRouteMiddleware((to) => {
+export default defineNuxtRouteMiddleware(async (to) => {
   if (!import.meta.client) {
     return
   }
@@ -18,7 +18,8 @@ export default defineNuxtRouteMiddleware((to) => {
     '/employee/login',
   ]
 
-  const isPublicRoute = publicRoutes.includes(to.path)
+  // The invite link works for anyone, signed in or not (the page clears a stale sign-in).
+  const isPublicRoute = publicRoutes.includes(to.path) || to.path === '/auth/set-password'
 
   if (!auth.isAuthenticated.value && !isPublicRoute) {
     const isAdminPath = to.path.startsWith('/admin')
@@ -53,8 +54,12 @@ export default defineNuxtRouteMiddleware((to) => {
 
     // SaaS: the plan's employee limit is reached → no new employees.
     // Works for the Add Employee button and for a typed URL.
-    if (to.path.startsWith('/admin/employees/create-employee') && useTenantBilling().atLimit.value) {
-      return navigateTo({ path: '/admin/billing', query: { limit: 'reached' }, hash: '#plans' })
+    // If billing cannot be loaded, never block the navigation.
+    if (to.path.startsWith('/admin/employees/create-employee')) {
+      const billing = useTenantBilling()
+      // Fresh count every time; if the refresh fails, never redirect.
+      await billing.refresh()
+      if (!billing.state.failed && billing.atLimit.value) return navigateTo({ path: '/admin/billing', query: { limit: 'reached' }, hash: '#plans' })
     }
 
     const access = accessForPath(to.path)

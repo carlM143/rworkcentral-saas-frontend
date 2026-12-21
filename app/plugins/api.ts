@@ -27,16 +27,30 @@ export default defineNuxtPlugin((nuxtApp) => {
     })
   }
 
-  const loginPaths = ['/', '/auth/login', '/employee/login']
+  // Public pages: a 402 here must not clear or redirect.
+  const loginPaths = ['/', '/auth/login', '/employee/login', '/auth/set-password']
   const onLoginPage = () => loginPaths.includes(window.location.pathname)
 
   /** Remove the saved sign-in (token and user) from both storages. */
   const clearSignIn = () => {
     for (const storage of [sessionStorage, localStorage]) {
       Object.keys(storage)
-        .filter(key => key.startsWith('rworkcentral-') && /token|user|portal/i.test(key))
+        .filter(key => key.startsWith('rworkcentral-') && /token|user|portal|tenant|-auth$/i.test(key))
         .forEach(key => storage.removeItem(key))
     }
+  }
+
+  /** Subscription unpaid or ended mid-session: sign out and explain on the login page. */
+  let handlingSubscription = false
+  const handleSubscriptionBlocked = (message: string, instructions?: string) => {
+    if (handlingSubscription || onLoginPage()) return
+    handlingSubscription = true
+
+    const loginPage = window.location.pathname.startsWith('/employee') ? '/employee/login' : '/auth/login'
+    clearSignIn()
+    // Shown once by the login pages.
+    sessionStorage.setItem('rworkcentral-login-notice', instructions ? `${message}\n\n${instructions}` : message)
+    window.location.replace(loginPage)
   }
 
   /** Maintenance mode turned on: sign out non-administrators. */
@@ -73,8 +87,20 @@ export default defineNuxtPlugin((nuxtApp) => {
       Accept: 'application/json',
     },
 
-    onRequest({ options }) {
+    onRequest({ request, options }) {
       if (!import.meta.client) return
+
+      // Only our own API gets the credentials and the company header.
+      const target = typeof request === 'string' ? request : (request as any)?.url ?? String(request)
+      if (!isApiUrl(target, String(options.baseURL ?? baseURL), window.location.origin)) return
+
+      const tenant =
+        sessionStorage.getItem('rworkcentral-tenant')
+        ?? localStorage.getItem('rworkcentral-tenant')
+
+      if (tenant) {
+        options.headers.set('X-Tenant', tenant)
+      }
 
       const token =
         sessionStorage.getItem('rworkcentral-token')
@@ -91,9 +117,14 @@ export default defineNuxtPlugin((nuxtApp) => {
     onResponseError({ response }) {
       if (!import.meta.client) return
 
-      const body = (response?._data ?? {}) as { maintenance?: boolean, password_expired?: boolean, message?: string }
+      // Ignore answers that did not come from our API.
+      if (response?.url && !isApiUrl(response.url, baseURL, window.location.origin)) return
 
-      if (response?.status === 503 && body.maintenance) {
+      const body = (response?._data ?? {}) as { maintenance?: boolean, password_expired?: boolean, message?: string, payment_instructions?: string }
+
+      if (response?.status === 402) {
+        handleSubscriptionBlocked(body.message || 'Your subscription is not active. Please contact us.', body.payment_instructions)
+      } else if (response?.status === 503 && body.maintenance) {
         handleMaintenance(body.message || 'The system is under maintenance. Please try again later.')
       } else if (response?.status === 403 && body.password_expired) {
         handlePasswordExpired(body.message || 'Your password has expired. Change it to continue.')

@@ -1,4 +1,5 @@
 import { EMPLOYEE_MODULE, employeeFeatureForPath, firstEmployeePath } from '~/utils/employeeAccess'
+import { employeePlanModuleForPath, planIncludes } from '~/utils/planAccess'
 
 export default defineNuxtRouteMiddleware((to) => {
   if (!import.meta.client) return
@@ -16,6 +17,12 @@ export default defineNuxtRouteMiddleware((to) => {
 
   if (auth.portal.value !== 'employee') {
     return navigateTo(auth.homePath.value ?? '/')
+  }
+
+  // Plan without Evaluations: the page is blocked like any other denied page.
+  const planModule = employeePlanModuleForPath(to.path)
+  if (planModule && !planIncludes(auth.user.value?.plan_modules, planModule)) {
+    return navigateTo({ path: '/employee/no-access', query: { from: to.fullPath } })
   }
 
   const feature = employeeFeatureForPath(to.path)

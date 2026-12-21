@@ -29,6 +29,7 @@ interface LoginResponse {
     token?: string
     access_token?: string
     user?: AuthUser
+    tenant?: { id?: string }
   }
 }
 
@@ -40,6 +41,15 @@ const showPassword = ref(false)
 const isSubmitting = ref(false)
 const errorMessage = ref('')
 const helpMessage = ref('')
+
+// Set when a request was refused mid-session because the subscription ended.
+onMounted(() => {
+  const notice = sessionStorage.getItem('rworkcentral-login-notice')
+  if (notice) {
+    errorMessage.value = notice
+    sessionStorage.removeItem('rworkcentral-login-notice')
+  }
+})
 
 // Left panel
 const features = [
@@ -96,6 +106,7 @@ const handleLogin = async () => {
     auth.setSession({
       token,
       user,
+      tenant: response.data?.tenant?.id ?? null,
       remember: rememberMe.value,
     })
 
@@ -111,6 +122,7 @@ const handleLogin = async () => {
     const apiError = error as {
       data?: {
         message?: string
+        payment_instructions?: string
         errors?: Record<string, string[]>
       }
     }
@@ -120,7 +132,9 @@ const handleLogin = async () => {
 
     errorMessage.value =
       validationMessage
-      ?? apiError.data?.message
+      ?? (apiError.data?.message
+        ? (apiError.data.payment_instructions ? `${apiError.data.message}\n\n${apiError.data.payment_instructions}` : apiError.data.message)
+        : undefined)
       ?? 'Unable to sign in. Please check your credentials and try again.'
   } finally {
     isSubmitting.value = false
@@ -431,7 +445,7 @@ label { display: block; margin-bottom: 9px; font-size: 13px; font-weight: 500; }
 .login-note { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--login-border); }
 .note-icon { display: grid; flex-shrink: 0; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--login-soft); color: #3973cc; }
 .login-note p { margin: 0; color: var(--login-muted); font-size: 12px; line-height: 1.7; }
-.login-feedback { margin: 16px 0 0; padding: 12px; border-radius: 9px; background: var(--login-soft); color: var(--login-text); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.login-feedback { white-space: pre-line; margin: 16px 0 0; padding: 12px; border-radius: 9px; background: var(--login-soft); color: var(--login-text); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
 .login-form .login-feedback { margin: 0; }
 .login-feedback.error { background: #fff0f0; color: #b42318; }
 .login-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px 14px; color: var(--login-muted); font-size: 11px; text-align: center; }
